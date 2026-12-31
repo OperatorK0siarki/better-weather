@@ -13,6 +13,7 @@ import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.client.resources.model.ModelResourceLocation;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
@@ -23,6 +24,8 @@ import net.neoforged.neoforge.client.event.ModelEvent;
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
 import net.neoforged.neoforge.common.NeoForge;
+
+import org.joml.Quaternionf;
 
 import java.util.Map;
 import java.util.Set;
@@ -54,7 +57,6 @@ public class BetterWeatherClient {
         });
 
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) -> ClientWeather.tick());
-        NeoForge.EVENT_BUS.addListener((ViewportEvent.RenderFog event) -> ClientWeather.fog(event));
         NeoForge.EVENT_BUS.addListener((ViewportEvent.ComputeFogColor event) -> ClientWeather.fogColor(event));
     }
 
@@ -68,6 +70,17 @@ public class BetterWeatherClient {
             float edge = stone.edge();
             pose.pushPose();
             pose.translate(-edge / 2, 0, -edge / 2);
+            int id = stone.getId();
+            pose.translate(edge / 2, edge / 2, edge / 2);
+            if (stone.resting()) {
+                pose.mulPose(new Quaternionf().rotateY(id * 1.7f));
+            } else {
+                float ax = Mth.sin(id * 12.9f), ay = Mth.sin(id * 4.1f), az = Mth.cos(id * 7.3f);
+                float length = Mth.sqrt(ax * ax + ay * ay + az * az) + 0.0001f;
+                pose.mulPose(new Quaternionf().rotateAxis(stone.spin(partialTick) + id,
+                        ax / length, ay / length, az / length));
+            }
+            pose.translate(-edge / 2, -edge / 2, -edge / 2);
             pose.scale(edge, edge, edge);
             Minecraft.getInstance().getBlockRenderer().renderSingleBlock(
                     BetterWeather.WHITE_ICE.get().defaultBlockState(), pose, buffers, light, OverlayTexture.NO_OVERLAY);

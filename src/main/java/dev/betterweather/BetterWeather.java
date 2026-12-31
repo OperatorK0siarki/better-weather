@@ -45,9 +45,13 @@ public class BetterWeather {
     /** Only used to draw hailstones. */
     public static final DeferredBlock<Block> WHITE_ICE = BLOCKS.register("white_ice",
             () -> new Block(BlockBehaviour.Properties.of().sound(SoundType.GLASS)));
+    public static final DeferredBlock<Block> BROKEN_REDSTONE_LAMP = BLOCKS.register("broken_redstone_lamp",
+            () -> new Block(BlockBehaviour.Properties.of().strength(0.3f).sound(SoundType.GLASS)));
+    public static final DeferredBlock<Block> BROKEN_SEA_LANTERN = BLOCKS.register("broken_sea_lantern",
+            () -> new Block(BlockBehaviour.Properties.of().strength(0.3f).sound(SoundType.GLASS)));
     public static final DeferredHolder<EntityType<?>, EntityType<HailStone>> HAIL = ENTITIES.register("hail_stone",
             () -> EntityType.Builder.<HailStone>of(HailStone::new, MobCategory.MISC)
-                    .sized(0.3f, 0.3f).noSave().clientTrackingRange(6).updateInterval(20).build("hail_stone"));
+                    .sized(0.3f, 0.3f).noSave().clientTrackingRange(6).updateInterval(60).build("hail_stone"));
     public static final DeferredHolder<SoundEvent, SoundEvent> HEAVY_RAIN = SOUNDS.register("heavy_rain",
             () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(ID, "heavy_rain")));
 
