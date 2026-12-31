@@ -1,0 +1,24 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "MIT"
+
+[[mods]]
+modId = "betterweather"
+version = "1.0.0"
+displayName = "Better Weather"
+description = "Light rain, heavy rain, hail, fog, puddles and wet ground."
+
+[[mixins]]
+config = "betterweather.mixins.json"
+
+[[dependencies.betterweather]]
+modId = "neoforge"
+type = "required"
+versionRange = "[21.1,)"
+side = "BOTH"
+
+[[dependencies.betterweather]]
+modId = "minecraft"
+type = "required"
+versionRange = "[1.21.1]"
+side = "BOTH"

@@ -1,0 +1,82 @@
+package dev.betterweather.client;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import dev.betterweather.BetterWeather;
+import dev.betterweather.HailStone;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.BiomeColors;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.entity.EntityRenderer;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.client.resources.model.ModelResourceLocation;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.block.Blocks;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.ModelEvent;
+import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
+import net.neoforged.neoforge.client.event.ViewportEvent;
+import net.neoforged.neoforge.common.NeoForge;
+
+import java.util.Map;
+import java.util.Set;
+
+@Mod(value = BetterWeather.ID, dist = Dist.CLIENT)
+public class BetterWeatherClient {
+    private static final Set<String> WETTABLE = Set.of("sand", "red_sand", "gravel", "clay");
+
+    public BetterWeatherClient(IEventBus modBus) {
+        modBus.addListener((EntityRenderersEvent.RegisterRenderers event) ->
+                event.registerEntityRenderer(BetterWeather.HAIL.get(), HailRenderer::new));
+
+        modBus.addListener((RegisterColorHandlersEvent.Block event) -> {
+            event.register((state, level, pos, tint) ->
+                            level != null && pos != null ? BiomeColors.getAverageWaterColor(level, pos) : 0x3F76E4,
+                    BetterWeather.RAIN_WATER.get());
+            event.register((state, level, pos, tint) -> ClientWeather.groundTint(pos),
+                    Blocks.SAND, Blocks.RED_SAND, Blocks.GRAVEL, Blocks.CLAY);
+        });
+
+        modBus.addListener((ModelEvent.ModifyBakingResult event) -> {
+            for (Map.Entry<ModelResourceLocation, BakedModel> entry : event.getModels().entrySet()) {
+                ModelResourceLocation key = entry.getKey();
+                if (key.id().getNamespace().equals("minecraft") && WETTABLE.contains(key.id().getPath())
+                        && !key.variant().equals("inventory")) {
+                    entry.setValue(new TintedModel(entry.getValue()));
+                }
+            }
+        });
+
+        NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) -> ClientWeather.tick());
+        NeoForge.EVENT_BUS.addListener((ViewportEvent.RenderFog event) -> ClientWeather.fog(event));
+        NeoForge.EVENT_BUS.addListener((ViewportEvent.ComputeFogColor event) -> ClientWeather.fogColor(event));
+    }
+
+    private static class HailRenderer extends EntityRenderer<HailStone> {
+        HailRenderer(EntityRendererProvider.Context context) {
+            super(context);
+        }
+
+        @Override
+        public void render(HailStone stone, float yaw, float partialTick, PoseStack pose, MultiBufferSource buffers, int light) {
+            float edge = stone.edge();
+            pose.pushPose();
+            pose.translate(-edge / 2, 0, -edge / 2);
+            pose.scale(edge, edge, edge);
+            Minecraft.getInstance().getBlockRenderer().renderSingleBlock(
+                    BetterWeather.WHITE_ICE.get().defaultBlockState(), pose, buffers, light, OverlayTexture.NO_OVERLAY);
+            pose.popPose();
+        }
+
+        @Override
+        public ResourceLocation getTextureLocation(HailStone stone) {
+            return TextureAtlas.LOCATION_BLOCKS;
+        }
+    }
+}
