@@ -17,6 +17,10 @@ public final class WeatherTicker {
     public static void tick(ServerLevel level) {
         WeatherData data = WeatherData.get(level.getServer());
         boolean raining = level.getLevelData().isRaining();
+        if (data.raining != raining || level.getGameTime() % 40 == 0) {
+            data.raining = raining;
+            BetterWeather.sync(level.getServer());
+        }
         if (data.kind != Kind.NORMAL && !raining) {
             data.set(Kind.NORMAL);
             BetterWeather.sync(level.getServer());

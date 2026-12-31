@@ -24,10 +24,19 @@ public final class WeatherRenderer {
 
     private WeatherRenderer() {}
 
-    /** @return true if vanilla rain should not be drawn */
-    public static boolean render(LightTexture lightTexture, float partialTick, double camX, double camY, double camZ) {
+    /** Vanilla rain is hidden whenever this mod draws the rain itself. */
+    public static boolean replacesVanilla(double camX, double camY, double camZ) {
         ClientLevel level = Minecraft.getInstance().level;
-        if (level == null) return false;
+        if (level == null || !level.dimensionType().hasSkyLight()) return false;
+        if (ClientWeather.kind == Kind.HAIL) return true;
+        BlockPos cam = BlockPos.containing(camX, camY, camZ);
+        return ClientWeather.rainStrength() > 0
+                && level.getBiome(cam).value().getPrecipitationAt(cam) == Biome.Precipitation.RAIN;
+    }
+
+    public static void render(LightTexture lightTexture, float partialTick, double camX, double camY, double camZ) {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level == null) return;
         float rain = ClientWeather.rainStrength();
         Kind kind = ClientWeather.kind;
 
@@ -43,14 +52,12 @@ public final class WeatherRenderer {
             mist(level, partialTick, camX, camY, camZ);
         }
 
-        boolean rainBiome = false;
-        BlockPos cam = BlockPos.containing(camX, camY, camZ);
-        if (level.getBiome(cam).value().getPrecipitationAt(cam) == Biome.Precipitation.RAIN) rainBiome = true;
-        boolean replace = kind == Kind.HAIL || (rainBiome && (kind == Kind.LIGHT || kind == Kind.HEAVY));
-        if (replace && kind != Kind.HAIL && rain > 0) {
+        if (kind != Kind.HAIL && replacesVanilla(camX, camY, camZ)) {
             RenderSystem.depthMask(Minecraft.useShaderTransparency());
             lightTexture.turnOnLightLayer();
-            if (kind == Kind.LIGHT) {
+            if (kind == Kind.NORMAL) {
+                streaks(level, partialTick, camX, camY, camZ, rain, 10, 1f, 0.25f, 0.25f, 1f);
+            } else if (kind == Kind.LIGHT) {
                 streaks(level, partialTick, camX, camY, camZ, rain, 8, 0.3f, 0f, 0f, 1f);
             } else {
                 streaks(level, partialTick, camX, camY, camZ, rain, 12, 1f, 0f, 0f, 1.4f);
@@ -65,7 +72,6 @@ public final class WeatherRenderer {
         RenderSystem.depthMask(true);
         RenderSystem.enableCull();
         RenderSystem.disableBlend();
-        return replace;
     }
 
     private static int hash(int x, int z) {

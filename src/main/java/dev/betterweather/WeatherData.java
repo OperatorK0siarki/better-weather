@@ -9,6 +9,7 @@ public class WeatherData extends SavedData {
     public Kind kind = Kind.NORMAL;
     public float wetness;
     public int hailSize = 3;
+    public boolean raining;
 
     public static WeatherData get(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(
@@ -37,6 +38,6 @@ public class WeatherData extends SavedData {
     }
 
     public WeatherPayload payload() {
-        return new WeatherPayload(kind.ordinal(), wetness);
+        return new WeatherPayload(kind.ordinal(), wetness, raining);
     }
 }

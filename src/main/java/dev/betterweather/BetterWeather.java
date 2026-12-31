@@ -86,7 +86,9 @@ public class BetterWeather {
 
         NeoForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent event) -> {
             if (event.getEntity() instanceof ServerPlayer player) {
-                PacketDistributor.sendToPlayer(player, WeatherData.get(player.getServer()).payload());
+                WeatherData data = WeatherData.get(player.getServer());
+                data.raining = player.getServer().overworld().getLevelData().isRaining();
+                PacketDistributor.sendToPlayer(player, data.payload());
             }
         });
     }
@@ -121,6 +123,7 @@ public class BetterWeather {
         MinecraftServer server = c.getSource().getServer();
         server.overworld().setWeatherParameters(0, seconds * 20, true, false);
         WeatherData.get(server).set(kind);
+        WeatherData.get(server).raining = true;
         sync(server);
         c.getSource().sendSuccess(() -> Component.literal("Weather: " + kind.label + " for " + seconds + " s"), true);
         return 1;

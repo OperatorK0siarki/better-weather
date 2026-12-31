@@ -136,18 +136,18 @@ public class HailStone extends Entity {
             if (!level().isClientSide) sound(glass ? SoundEvents.GLASS_HIT : SoundEvents.STONE_HIT, 0.25f + size() * 0.07f);
         }
 
-        if (onTop && impact > 0.25 && bounces <= 3 && chance.nextFloat() < 0.65f) {
-            double kick = 0.05 + chance.nextDouble() * 0.12;
+        if (onTop && impact > 0.25 && bounces <= 2 && chance.nextFloat() < 0.55f) {
+            double kick = 0.02 + chance.nextDouble() * 0.05;
             double angle = chance.nextDouble() * Math.PI * 2;
-            v = new Vec3(v.x * 0.5 + Math.cos(angle) * kick, impact * (0.18 + chance.nextDouble() * 0.22),
+            v = new Vec3(v.x * 0.5 + Math.cos(angle) * kick, impact * (0.08 + chance.nextDouble() * 0.1),
                     v.z * 0.5 + Math.sin(angle) * kick);
             setPos(at.x, at.y, at.z);
         } else if (onTop) {
             double x = v.x * 0.84, z = v.z * 0.84;
             if (impact > 0.25 && chance.nextBoolean()) {
                 double angle = chance.nextDouble() * Math.PI * 2;
-                x += Math.cos(angle) * 0.12;
-                z += Math.sin(angle) * 0.12;
+                x += Math.cos(angle) * 0.06;
+                z += Math.sin(angle) * 0.06;
             }
             v = new Vec3(x, 0, z);
             setPos(at.x, at.y, at.z);

@@ -30,6 +30,7 @@ public final class ClientWeather {
     /** Smoothed 0..1 weights, so sky and fog change gradually. */
     public static float heavy, light, hail;
     private static float rain, outside;
+    private static volatile boolean raining;
     private static NoiseLoop noise;
 
     private ClientWeather() {}
@@ -37,6 +38,7 @@ public final class ClientWeather {
     public static void accept(WeatherPayload payload) {
         kind = Kind.byId(payload.kind());
         wetness = payload.wetness();
+        raining = payload.raining();
     }
 
     public static int groundTint(BlockPos pos) {
@@ -63,6 +65,7 @@ public final class ClientWeather {
         ClientLevel level = mc.level;
         if (level == null || mc.player == null) {
             kind = Kind.NORMAL;
+            raining = false;
             wetness = 0;
             wetStage = 0;
             heavy = light = hail = rain = 0;
@@ -79,9 +82,7 @@ public final class ClientWeather {
         }
 
         boolean overworld = level.dimensionType().hasSkyLight();
-        float level01 = overworld ? level.getRainLevel(1f) : 0f;
-        if (kind == Kind.LIGHT) level01 = Math.min(1f, level01 / 0.45f);
-        rain = level01;
+        rain = approach(rain, overworld && raining ? 1f : 0f);
         heavy = approach(heavy, kind == Kind.HEAVY ? 1 : 0);
         light = approach(light, kind == Kind.LIGHT ? 1 : 0);
         hail = approach(hail, kind == Kind.HAIL ? 1 : 0);
@@ -155,15 +156,15 @@ public final class ClientWeather {
 
     /** Vanilla weather keeps its own sound; this covers light and heavy rain. */
     private static void sounds(Minecraft mc, ClientLevel level, BlockPos eye, BlockPos.MutableBlockPos pos) {
-        if (kind != Kind.LIGHT) return;
-        int every = 8;
+        if (kind != Kind.LIGHT && kind != Kind.NORMAL) return;
+        int every = kind == Kind.LIGHT ? 8 : 4;
         if (level.getGameTime() % every != 0) return;
         int x = eye.getX() + RANDOM.nextInt(17) - 8;
         int z = eye.getZ() + RANDOM.nextInt(17) - 8;
         int top = (int) heightAt(level, x, z);
         pos.set(x, Math.min(top, eye.getY() + 8), z);
         boolean above = top > eye.getY() + 1 && heightAt(level, eye.getX(), eye.getZ()) > eye.getY();
-        float volume = 0.07f * (above ? 0.5f : 1f);
+        float volume = (kind == Kind.LIGHT ? 0.08f : 0.22f) * (above ? 0.5f : 1f);
         float pitch = (above ? 0.5f : 1f) * (0.85f + RANDOM.nextFloat() * 0.3f);
         level.playLocalSound(x + 0.5, pos.getY(), z + 0.5,
                 above ? SoundEvents.WEATHER_RAIN_ABOVE : SoundEvents.WEATHER_RAIN,

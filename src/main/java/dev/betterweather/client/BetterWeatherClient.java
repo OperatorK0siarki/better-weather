@@ -15,6 +15,7 @@ import net.minecraft.client.resources.model.ModelResourceLocation;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
@@ -22,6 +23,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.ModelEvent;
 import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
 import net.neoforged.neoforge.common.NeoForge;
 
@@ -57,10 +59,20 @@ public class BetterWeatherClient {
         });
 
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) -> ClientWeather.tick());
+        // drawn from a NeoForge event, so other weather mods that replace vanilla rain cannot switch it off
+        NeoForge.EVENT_BUS.addListener((RenderLevelStageEvent event) -> {
+            if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_WEATHER) return;
+            Vec3 camera = event.getCamera().getPosition();
+            WeatherRenderer.render(Minecraft.getInstance().gameRenderer.lightTexture(),
+                    event.getPartialTick().getGameTimeDeltaPartialTick(false), camera.x, camera.y, camera.z);
+        });
         NeoForge.EVENT_BUS.addListener((ViewportEvent.ComputeFogColor event) -> ClientWeather.fogColor(event));
     }
 
     private static class HailRenderer extends EntityRenderer<HailStone> {
+        private static final float[][] ROUND = {
+                {0.84f, 0.84f, 0.84f}, {1.08f, 0.62f, 0.62f}, {0.64f, 1.08f, 0.64f}, {0.66f, 0.66f, 1.08f}};
+
         HailRenderer(EntityRendererProvider.Context context) {
             super(context);
         }
@@ -82,8 +94,14 @@ public class BetterWeatherClient {
             }
             pose.translate(-edge / 2, -edge / 2, -edge / 2);
             pose.scale(edge, edge, edge);
-            Minecraft.getInstance().getBlockRenderer().renderSingleBlock(
-                    BetterWeather.WHITE_ICE.get().defaultBlockState(), pose, buffers, light, OverlayTexture.NO_OVERLAY);
+            for (float[] box : ROUND) {
+                pose.pushPose();
+                pose.translate((1 - box[0]) / 2, (1 - box[1]) / 2, (1 - box[2]) / 2);
+                pose.scale(box[0], box[1], box[2]);
+                Minecraft.getInstance().getBlockRenderer().renderSingleBlock(
+                        BetterWeather.WHITE_ICE.get().defaultBlockState(), pose, buffers, light, OverlayTexture.NO_OVERLAY);
+                pose.popPose();
+            }
             pose.popPose();
         }
 

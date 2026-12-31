@@ -15,12 +15,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class LevelRendererMixin {
     @Inject(method = "renderSnowAndRain", at = @At("HEAD"), cancellable = true)
     private void betterweather$rain(LightTexture light, float partialTick, double x, double y, double z, CallbackInfo ci) {
-        if (WeatherRenderer.render(light, partialTick, x, y, z)) ci.cancel();
+        if (WeatherRenderer.replacesVanilla(x, y, z)) ci.cancel();
     }
 
     /** Vanilla rain sound and splashes are replaced during this mod's weather. */
     @Inject(method = "tickRain", at = @At("HEAD"), cancellable = true)
     private void betterweather$sound(Camera camera, CallbackInfo ci) {
-        if (ClientWeather.kind != Kind.NORMAL) ci.cancel();
+        if (ClientWeather.kind != Kind.NORMAL || ClientWeather.rainStrength() > 0) ci.cancel();
     }
 }
