@@ -64,7 +64,7 @@ public final class Effects {
             this.y = this.py = y;
             this.z = this.pz = z;
             this.radius = 2f + RANDOM.nextFloat() * 2.5f;
-            this.life = 200 + RANDOM.nextInt(200);
+            this.life = 400 + RANDOM.nextInt(300);
             this.seed = RANDOM.nextInt(10000);
         }
     }
@@ -124,7 +124,7 @@ public final class Effects {
             double z = camera.z + Mth.sin(angle) * distance;
             float ground = ClientWeather.heightAt(level, Mth.floor(x), Mth.floor(z));
             if (ground > camera.y + 14 || ground < camera.y - 20) continue;
-            double lift = RANDOM.nextInt(4) == 0 ? 2 + RANDOM.nextDouble() * 4 : 0.2 + RANDOM.nextDouble() * 0.9;
+            double lift = RANDOM.nextBoolean() ? 8 + RANDOM.nextDouble() * 18 : 0.2 + RANDOM.nextDouble() * 0.9;
             PUFFS.add(new Puff(x, ground + lift, z));
         }
         double time = level.getGameTime();
@@ -140,7 +140,7 @@ public final class Effects {
             float ground = ClientWeather.heightAt(level, Mth.floor(p.x), Mth.floor(p.z));
             double rest = ground + 0.3 + (p.seed % 10) / 12.0;
             if (p.y < rest) p.y += Math.min(0.06, rest - p.y); // roll up over obstacles
-            else p.y -= Math.min(0.006, p.y - rest);           // sink slowly and settle
+            else p.y -= Math.min(p.y - rest > 1.5 ? 0.07 : 0.008, p.y - rest); // come down from the sky and settle
             double dx = p.x - camera.x, dz = p.z - camera.z;
             if (++p.age > p.life || dx * dx + dz * dz > 46 * 46) it.remove();
         }

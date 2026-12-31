@@ -50,10 +50,10 @@ public final class WeatherTicker {
                 }
             }
             if (data.kind == Kind.HAIL) {
-                int count = Math.max(1, (12 - data.hailSize) / 3);
+                int count = Math.max(3, (18 - data.hailSize) / 2);
                 for (int i = 0; i < count; i++) {
-                    double x = player.getX() + random.nextInt(49) - 24 + random.nextDouble();
-                    double z = player.getZ() + random.nextInt(49) - 24 + random.nextDouble();
+                    double x = player.getX() + random.nextInt(41) - 20 + random.nextDouble();
+                    double z = player.getZ() + random.nextInt(41) - 20 + random.nextDouble();
                     int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING, (int) Math.floor(x), (int) Math.floor(z));
                     double y = Math.max(player.getY(), top) + 20 + random.nextInt(8);
                     HailStone stone = new HailStone(BetterWeather.HAIL.get(), level);

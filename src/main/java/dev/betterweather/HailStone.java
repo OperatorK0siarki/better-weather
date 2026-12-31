@@ -20,6 +20,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -82,11 +83,17 @@ public class HailStone extends Entity {
     @Override
     public void tick() {
         super.tick();
-        if (!level().isClientSide && (tickCount > 240 || rest > 60)) {
+        if (!level().isClientSide && (tickCount > 300 || rest > 30)) {
             discard();
             return;
         }
         previousSpin = spin;
+        BlockPos here = blockPosition();
+        FluidState water = level().getFluidState(here);
+        if (!water.isEmpty() && getY() <= here.getY() + water.getHeight(level(), here) + 0.02) {
+            swim(here, water);
+            return;
+        }
         if (rest > 0) {
             rest++;
             // the block under it may have gone
@@ -113,11 +120,13 @@ public class HailStone extends Entity {
         Vec3 at = hit.getLocation().add(face.getStepX() * 0.003, face.getStepY() * 0.003, face.getStepZ() * 0.003);
 
         if (!state.getFluidState().isEmpty()) {
+            // splash, dip under and float; currents (including the Water Current mod) then carry it
+            setPos(at.x, at.y - 0.08, at.z);
+            setDeltaMovement(v.x * 0.3, v.y * 0.12, v.z * 0.3);
             if (level().isClientSide) {
                 for (int i = 0; i < 3 + size(); i++) level().addParticle(ParticleTypes.SPLASH, at.x, at.y + 0.1, at.z, 0, 0, 0);
             } else {
-                sound(SoundEvents.GENERIC_SPLASH, 0.1f + size() * 0.04f);
-                discard();
+                sound(SoundEvents.GENERIC_SPLASH, 0.04f + size() * 0.03f);
             }
             return;
         }
@@ -166,6 +175,18 @@ public class HailStone extends Entity {
             setPos(at.x, at.y, at.z);
         }
         setDeltaMovement(v);
+    }
+
+    private void swim(BlockPos here, FluidState water) {
+        double surface = here.getY() + water.getHeight(level(), here);
+        if (!level().getFluidState(here.above()).isEmpty()) surface = here.getY() + 1.5;
+        double target = surface - Math.max(0.04, edge() * 0.6);
+        Vec3 flow = water.getFlow(level(), here).scale(0.015);
+        Vec3 v = getDeltaMovement();
+        v = new Vec3(v.x * 0.9 + flow.x, (v.y + Mth.clamp((target - getY()) * 0.08, -0.04, 0.04)) * 0.7, v.z * 0.9 + flow.z);
+        setDeltaMovement(v);
+        setPos(getX() + v.x, getY() + v.y, getZ() + v.z);
+        spin += 0.02f;
     }
 
     private boolean breakBlock(BlockPos pos, BlockState state, boolean glass) {

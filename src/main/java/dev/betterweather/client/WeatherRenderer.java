@@ -11,17 +11,13 @@ import dev.betterweather.Kind;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.GameRenderer;
-import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.biome.Biome;
 
 /** Rain streaks, ripples on water and ground mist. Everything is relative to the camera. */
 public final class WeatherRenderer {
-    private static final ResourceLocation RAIN = ResourceLocation.withDefaultNamespace("textures/environment/rain.png");
-
     private WeatherRenderer() {}
 
     /** Vanilla rain is hidden whenever this mod draws the rain itself. */
@@ -53,21 +49,9 @@ public final class WeatherRenderer {
         }
 
         if (kind != Kind.HAIL && replacesVanilla(camX, camY, camZ)) {
-            RenderSystem.depthMask(Minecraft.useShaderTransparency());
-            lightTexture.turnOnLightLayer();
-            if (kind == Kind.NORMAL) {
-                streaks(level, partialTick, camX, camY, camZ, rain, 10, 1f, 0.25f, 0.25f, 1f);
-            } else if (kind == Kind.LIGHT) {
-                streaks(level, partialTick, camX, camY, camZ, rain, 8, 0.3f, 0f, 0f, 1f);
-            } else {
-                streaks(level, partialTick, camX, camY, camZ, rain, 12, 1f, 0f, 0f, 1.4f);
-                streaks(level, partialTick, camX, camY, camZ, rain, 12, 1f, 0.5f, 0.5f, 1.7f);
-                streaks(level, partialTick, camX, camY, camZ, rain, 11, 1f, 0.5f, 0f, 2.0f);
-                streaks(level, partialTick, camX, camY, camZ, rain, 11, 1f, 0f, 0.5f, 1.55f);
-                streaks(level, partialTick, camX, camY, camZ, rain, 9, 1f, 0.25f, 0.75f, 2.2f);
-                streaks(level, partialTick, camX, camY, camZ, rain, 9, 1f, 0.75f, 0.25f, 1.85f);
-            }
-            lightTexture.turnOffLightLayer();
+            if (kind == Kind.LIGHT) rainDrops(level, partialTick, camX, camY, camZ, 1400, 0.6f, 0.75f);
+            else if (kind == Kind.HEAVY) rainDrops(level, partialTick, camX, camY, camZ, 14000, 1.05f, 1.1f);
+            else rainDrops(level, partialTick, camX, camY, camZ, 4500, 0.85f, 0.95f);
         }
         RenderSystem.depthMask(true);
         RenderSystem.enableCull();
@@ -79,44 +63,55 @@ public final class WeatherRenderer {
         return (h ^ (h >>> 13)) & 0x7fffffff;
     }
 
-    /** Vanilla-style rain columns. density is the share of columns drawn. */
-    private static void streaks(ClientLevel level, float partialTick, double camX, double camY, double camZ,
-                                float rain, int radius, float density, float shiftX, float shiftZ, float speed) {
-        RenderSystem.setShader(GameRenderer::getParticleShader);
-        RenderSystem.setShaderTexture(0, RAIN);
-        BufferBuilder buffer = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.PARTICLE);
-        int cx = Mth.floor(camX), cy = Mth.floor(camY), cz = Mth.floor(camZ);
-        float time = (level.getGameTime() % 24000) + partialTick;
-        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        for (int z = cz - radius; z <= cz + radius; z++) {
-            for (int x = cx - radius; x <= cx + radius; x++) {
-                int h = hash(x + (int) (shiftX * 400), z + (int) (shiftZ * 400));
-                if (h % 100 >= density * 100) continue;
-                double dx = x + 0.25 + shiftX - camX;
-                double dz = z + 0.25 + shiftZ - camZ;
-                double dist = Math.sqrt(dx * dx + dz * dz);
-                if (dist > radius || dist < 0.01) continue;
-                int top = (int) ClientWeather.heightAt(level, x, z);
-                int low = Math.max(cy - radius, top);
-                int high = Math.max(cy + radius, top);
-                if (low == high) continue;
-                pos.set(x, Math.max(top, cy), z);
-                if (level.getBiome(pos).value().getPrecipitationAt(pos) != Biome.Precipitation.RAIN) continue;
+    /** The colour of rain drops and their splashes. */
+    private static final float RAIN_R = 13f / 255, RAIN_G = 95f / 255, RAIN_B = 78f / 255;
 
-                float wx = (float) (-dz / dist * 0.5);
-                float wz = (float) (dx / dist * 0.5);
-                float scroll = -(time * speed * (3f + (h % 100) / 100f) / 32f) % 32f + (h % 32);
-                float near = (float) (1.0 - dist * dist / (radius * radius));
-                float alpha = Mth.clamp((near * 0.5f + 0.5f) * rain, 0f, 1f);
-                int packed = LevelRenderer.getLightColor(level, pos);
-                float x0 = (float) dx - wx, x1 = (float) dx + wx;
-                float z0 = (float) dz - wz, z1 = (float) dz + wz;
-                float yh = (float) (high - camY), yl = (float) (low - camY);
-                buffer.addVertex(x0, yh, z0).setUv(0f, low * 0.25f + scroll).setColor(1f, 1f, 1f, alpha).setLight(packed);
-                buffer.addVertex(x1, yh, z1).setUv(1f, low * 0.25f + scroll).setColor(1f, 1f, 1f, alpha).setLight(packed);
-                buffer.addVertex(x1, yl, z1).setUv(1f, high * 0.25f + scroll).setColor(1f, 1f, 1f, alpha).setLight(packed);
-                buffer.addVertex(x0, yl, z0).setUv(0f, high * 0.25f + scroll).setColor(1f, 1f, 1f, alpha).setLight(packed);
-            }
+    private static float[] seeds;
+
+    private static float[] seeds() {
+        if (seeds == null) {
+            java.util.Random random = new java.util.Random(91);
+            seeds = new float[14000 * 4];
+            for (int i = 0; i < seeds.length; i++) seeds[i] = random.nextFloat();
+        }
+        return seeds;
+    }
+
+    private static double wrap(double value, double size) {
+        return value - Math.floor(value / size) * size;
+    }
+
+    /**
+     * Each drop has a fixed place in a box that repeats across the world, so drops stay put
+     * while the camera moves and there is no direction with fewer of them.
+     */
+    private static void rainDrops(ClientLevel level, float partialTick, double camX, double camY, double camZ,
+                                  int count, float speed, float length) {
+        float[] s = seeds();
+        double width = 36, height = 30;
+        double time = (level.getGameTime() % 72000) + partialTick;
+        float rain = ClientWeather.rainStrength();
+        BufferBuilder buffer = quads();
+        for (int i = 0; i < count; i++) {
+            float fall = speed * (0.85f + s[i * 4 + 3] * 0.3f);
+            double dx = wrap(s[i * 4] * width - camX, width) - width / 2;
+            double dz = wrap(s[i * 4 + 2] * width - camZ, width) - width / 2;
+            double dy = wrap(s[i * 4 + 1] * height - time * fall - camY, height) - 10;
+            double x = camX + dx, y = camY + dy, z = camZ + dz;
+            float top = ClientWeather.heightAt(level, Mth.floor(x), Mth.floor(z));
+            if (y + length <= top) continue;
+            float bottom = (float) (Math.max(y, top) - camY);
+            float high = (float) (dy + length);
+            float flat = (float) Math.sqrt(dx * dx + dz * dz) + 0.0001f;
+            float rx = (float) (-dz / flat) * 0.011f, rz = (float) (dx / flat) * 0.011f;
+            // fade at the sides of the box and right in front of the eyes
+            float alpha = 0.45f * rain * Mth.clamp((18f - flat) / 4f, 0f, 1f) * Mth.clamp(flat / 1.5f, 0.2f, 1f);
+            if (alpha <= 0.01f) continue;
+            float px = (float) dx, pz = (float) dz;
+            buffer.addVertex(px - rx, bottom, pz - rz).setColor(RAIN_R, RAIN_G, RAIN_B, alpha);
+            buffer.addVertex(px + rx, bottom, pz + rz).setColor(RAIN_R, RAIN_G, RAIN_B, alpha);
+            buffer.addVertex(px + rx, high, pz + rz).setColor(RAIN_R, RAIN_G, RAIN_B, alpha * 0.35f);
+            buffer.addVertex(px - rx, high, pz - rz).setColor(RAIN_R, RAIN_G, RAIN_B, alpha * 0.35f);
         }
         draw(buffer);
     }
@@ -201,11 +196,11 @@ public final class WeatherRenderer {
             float rx = -z / flat * width, rz = x / flat * width;
             float stretch = d.drip ? 0.55f : 0.6f;
             float tx = (float) (-d.vx * stretch), ty = (float) (-d.vy * stretch), tz = (float) (-d.vz * stretch);
-            float alpha = d.drip ? 0.75f : 0.6f;
-            buffer.addVertex(x - rx, y, z - rz).setColor(0.8f, 0.86f, 0.95f, alpha);
-            buffer.addVertex(x + rx, y, z + rz).setColor(0.8f, 0.86f, 0.95f, alpha);
-            buffer.addVertex(x + tx + rx * 0.4f, y + ty + 0.02f, z + tz + rz * 0.4f).setColor(0.8f, 0.86f, 0.95f, alpha * 0.3f);
-            buffer.addVertex(x + tx - rx * 0.4f, y + ty + 0.02f, z + tz - rz * 0.4f).setColor(0.8f, 0.86f, 0.95f, alpha * 0.3f);
+            float alpha = d.drip ? 0.6f : 0.45f;
+            buffer.addVertex(x - rx, y, z - rz).setColor(RAIN_R, RAIN_G, RAIN_B, alpha);
+            buffer.addVertex(x + rx, y, z + rz).setColor(RAIN_R, RAIN_G, RAIN_B, alpha);
+            buffer.addVertex(x + tx + rx * 0.4f, y + ty + 0.02f, z + tz + rz * 0.4f).setColor(RAIN_R, RAIN_G, RAIN_B, alpha * 0.3f);
+            buffer.addVertex(x + tx - rx * 0.4f, y + ty + 0.02f, z + tz - rz * 0.4f).setColor(RAIN_R, RAIN_G, RAIN_B, alpha * 0.3f);
         }
         draw(buffer);
     }
