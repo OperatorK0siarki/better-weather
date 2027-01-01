@@ -182,7 +182,7 @@ public final class Effects {
         for (double[] p : landed) splash(p[0], p[1], p[2]);
 
         // mist: born near the ground, drifts with the wind, follows the shape of what is under it
-        int wanted = (int) (420 * Mth.clamp(mist, 0f, 1f));
+        int wanted = (int) (420 * Mth.clamp(mist + Haze.storm() * 0.4f, 0f, 1f));
         for (int i = 0; i < 8 && PUFFS.size() < wanted; i++) {
             float angle = RANDOM.nextFloat() * Mth.TWO_PI;
             double distance = 4 + RANDOM.nextDouble() * 36;
@@ -194,8 +194,8 @@ public final class Effects {
             PUFFS.add(new Puff(x, ground + lift, z));
         }
         double time = level.getGameTime();
-        double windX = 0.025 + Math.sin(time * 0.004) * 0.015 + air.x * 0.5;
-        double windZ = 0.012 + Math.cos(time * 0.0031) * 0.015 + air.z * 0.5;
+        double windX = 0.025 + Math.sin(time * 0.004) * 0.015 + air.x * 0.9;
+        double windZ = 0.012 + Math.cos(time * 0.0031) * 0.015 + air.z * 0.9;
         for (Iterator<Puff> it = PUFFS.iterator(); it.hasNext(); ) {
             Puff p = it.next();
             p.px = p.x;

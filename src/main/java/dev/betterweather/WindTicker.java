@@ -111,45 +111,89 @@ public final class WindTicker {
         if (speed < 65 || level.getGameTime() - lastFelled < 8) return;
         float chance = (speed - 60) / 100f;
         if (random.nextFloat() >= chance * chance * 0.18f) return;
-        if (!(state.getBlock() instanceof LeavesBlock) && !state.is(BlockTags.LOGS)) return;
+        if (TreeShape.type(state) == null) return;
 
         // go down through the crown to the foot of the trunk
         BlockPos at = trunk(level, pos);
         if (at == null) return;
-        while (level.getBlockState(at.below()).is(BlockTags.LOGS)) at = at.below();
         // gales bend trees; only the strongest winds mostly bring them down
         if (random.nextFloat() < (speed < 110 ? 0.15f : 0.7f)) fell(level, at);
         else bend(level, at, speed > 130 ? 3 : 2);
     }
 
-    /** A log near the middle of the crown that this block belongs to. */
+    private static BlockPos foot(ServerLevel level, BlockPos pos) {
+        TreeShape.Trunk type = TreeShape.type(level.getBlockState(pos));
+        while (TreeShape.type(level.getBlockState(pos.below())) == type) pos = pos.below();
+        return pos;
+    }
+
+    /** The foot of the log, post or leaf pillar that this block belongs to, or null. */
     private static BlockPos trunk(ServerLevel level, BlockPos from) {
+        // nearest log or post under this part of the crown
         for (int down = 0; down < 14; down++) {
             for (int r = 0; r <= 3; r++) {
                 for (int dx = -r; dx <= r; dx++) {
                     for (int dz = -r; dz <= r; dz++) {
                         BlockPos at = from.offset(dx, -down, dz);
-                        if (level.getBlockState(at).is(BlockTags.LOGS)) return at;
+                        TreeShape.Trunk type = TreeShape.type(level.getBlockState(at));
+                        if (type != TreeShape.Trunk.LOG && type != TreeShape.Trunk.POST) continue;
+                        BlockPos foot = foot(level, at);
+                        if (TreeShape.isBase(level, foot) && !TreeShape.find(level, foot).isEmpty()) return foot;
                     }
                 }
             }
         }
-        return null;
+        if (TreeShape.type(level.getBlockState(from)) != TreeShape.Trunk.LEAVES) return null;
+        BlockPos foot = foot(level, from);
+        return TreeShape.isBase(level, foot) && !TreeShape.find(level, foot).isEmpty() ? foot : null;
+    }
+
+    private static final java.util.Set<BlockPos> BENT = new java.util.HashSet<>();
+
+    /** Removes the leaves a felled tree leaves behind, without stripping its neighbours. */
+    private static void sweep(ServerLevel level, BlockPos base, List<BlockPos> felled) {
+        java.util.ArrayDeque<BlockPos> open = new java.util.ArrayDeque<>(felled);
+        java.util.Set<BlockPos> seen = new java.util.HashSet<>(felled);
+        int removed = 0;
+        while (!open.isEmpty() && removed < 500) {
+            BlockPos from = open.poll();
+            for (BlockPos next : BlockPos.betweenClosed(from.offset(-1, -1, -1), from.offset(1, 1, 1))) {
+                if (Math.abs(next.getX() - base.getX()) > 7 || Math.abs(next.getZ() - base.getZ()) > 7
+                        || next.getY() <= base.getY() || seen.contains(next)) continue;
+                BlockPos at = next.immutable();
+                seen.add(at);
+                if (!(level.getBlockState(at).getBlock() instanceof LeavesBlock) || held(level, at)) continue;
+                level.setBlock(at, Blocks.AIR.defaultBlockState(), 18);
+                open.add(at);
+                removed++;
+            }
+        }
+    }
+
+    /** True if another log or post is close enough to be carrying this leaf. */
+    private static boolean held(ServerLevel level, BlockPos leaf) {
+        for (BlockPos near : BlockPos.betweenClosed(leaf.offset(-2, -2, -2), leaf.offset(2, 1, 2))) {
+            TreeShape.Trunk type = TreeShape.type(level.getBlockState(near));
+            if (type == TreeShape.Trunk.LOG || type == TreeShape.Trunk.POST) return true;
+        }
+        return false;
     }
 
     /** Pushes the upper part of a tree downwind for good. */
     private static void bend(ServerLevel level, BlockPos base, int lean) {
         List<BlockPos> tree = TreeShape.find(level, base);
-        if (tree.isEmpty()) return;
+        if (tree.isEmpty() || BENT.contains(base)) return;
+        TreeShape.Trunk type = TreeShape.type(level.getBlockState(base));
         int height = 1;
         BlockPos top = base;
         for (BlockPos p : tree) {
             height = Math.max(height, p.getY() - base.getY());
-            if (level.getBlockState(p).is(BlockTags.LOGS) && p.getY() > top.getY()) top = p;
+            if (type != TreeShape.Trunk.LEAVES && TreeShape.type(level.getBlockState(p)) == type && p.getY() > top.getY()) top = p;
         }
         // already leaning
         if (Math.abs(top.getX() - base.getX()) >= 2 || Math.abs(top.getZ() - base.getZ()) >= 2) return;
         lastFelled = level.getGameTime();
+        BENT.add(base.immutable());
         Vec3 d = Wind.server.direction(level.getGameTime());
         List<BlockState> states = new ArrayList<>();
         for (BlockPos p : tree) states.add(level.getBlockState(p));
@@ -204,6 +248,7 @@ public final class WindTicker {
             states[i] = Block.getId(level.getBlockState(p));
         }
         for (BlockPos p : new ArrayList<>(tree)) level.setBlock(p, Blocks.AIR.defaultBlockState(), 3);
+        sweep(level, base, tree);
         FallenTree falling = new FallenTree(BetterWeather.FALLEN_TREE.get(), level);
         falling.setTree(offsets, states, Wind.server.headingAt(level.getGameTime()));
         falling.setPos(base.getX() + 0.5, base.getY(), base.getZ() + 0.5);

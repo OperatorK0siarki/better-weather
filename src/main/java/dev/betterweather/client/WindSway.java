@@ -89,8 +89,8 @@ class WindSway {
             if (state.isAir()) continue;
             boolean column = state.is(Blocks.BAMBOO) || state.is(Blocks.KELP) || state.is(Blocks.KELP_PLANT);
 
-            if (TreeShape.isBase(level, pos)) {
-                List<BlockPos> tree = TreeShape.find(level, pos);
+            List<BlockPos> tree = TreeShape.isBase(level, pos) ? TreeShape.find(level, pos) : List.<BlockPos>of();
+            if (!tree.isEmpty()) {
                 int height = 1;
                 BlockPos crown = pos;
                 for (BlockPos part : tree) {
@@ -98,7 +98,7 @@ class WindSway {
                     if (part.getY() > crown.getY()) crown = part;
                 }
                 // open to the sky above the crown, not down inside the trunk
-                if (tree.isEmpty() || level.getBrightness(LightLayer.SKY, crown.above()) < 9) continue;
+                if (level.getBrightness(LightLayer.SKY, crown.above()) < 9) continue;
                 for (BlockPos part : tree) found.put(part, new Part(Kind.TREE, pos.getY(), height));
             } else if (column) {
                 BlockPos base = pos.immutable();

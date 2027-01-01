@@ -326,7 +326,8 @@ public final class WeatherRenderer {
     private static void mist(ClientLevel level, float partialTick, double camX, double camY, double camZ) {
         if (Effects.PUFFS.isEmpty()) return;
         BufferBuilder buffer = quads();
-        float grey = (0.18f + 0.52f * daylight(level, partialTick)) * (1f - 0.35f * ClientWeather.heavy);
+        float grey = Haze.grey();
+        float storm = Haze.storm();
         for (Effects.Puff p : Effects.PUFFS) {
             float x = (float) (Mth.lerp(partialTick, p.px, p.x) - camX);
             float y = (float) (Mth.lerp(partialTick, p.py, p.y) - camY);
@@ -337,8 +338,9 @@ public final class WeatherRenderer {
                     * Mth.clamp((Mth.sqrt(x * x + y * y + z * z) - 2f) / 6f, 0f, 1f);
             if (fade <= 0.01f) continue;
             float swell = 1f + age / p.life * 0.5f;
-            blob(buffer, level, camX, camY, camZ, x, y, z, p.radius * swell, p.radius * 0.42f * swell,
-                    p.seed, 5, grey, 0.3f * fade);
+            blob(buffer, level, camX, camY, camZ, x, y, z, // driven spray is drawn out into long, low sheets
+                    p.radius * swell * (1f + storm * 1.3f), p.radius * swell * (0.42f - storm * 0.08f),
+                    p.seed, 5, grey, (0.24f + storm * 0.14f) * fade);
         }
         draw(buffer);
     }

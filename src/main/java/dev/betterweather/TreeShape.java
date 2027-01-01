@@ -13,15 +13,30 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-/** Finds natural trees. Logs without naturally grown leaves (buildings) are never counted. */
+/**
+ * Finds things the wind treats as trees: log trunks, fence or wall posts carrying leaves,
+ * and free-standing pillars of 2 to 6 leaf blocks. Leaves may be natural or hand placed.
+ */
 public final class TreeShape {
     private TreeShape() {}
 
     private static final int MAX_LOGS = 64;
     private static final int MAX_BLOCKS = 400;
 
+    public enum Trunk { LOG, POST, LEAVES }
+
+    public static Trunk type(BlockState state) {
+        if (state.is(BlockTags.LOGS)) return Trunk.LOG;
+        if (state.is(BlockTags.FENCES) || state.is(BlockTags.WALLS)) return Trunk.POST;
+        return state.getBlock() instanceof LeavesBlock ? Trunk.LEAVES : null;
+    }
+
     public static boolean isBase(BlockGetter level, BlockPos pos) {
-        return level.getBlockState(pos).is(BlockTags.LOGS) && !level.getBlockState(pos.below()).is(BlockTags.LOGS);
+        Trunk type = type(level.getBlockState(pos));
+        if (type == null) return false;
+        BlockState below = level.getBlockState(pos.below());
+        if (type(below) == type) return false;
+        return type == Trunk.LOG || below.isFaceSturdy(level, pos.below(), Direction.UP);
     }
 
     public static boolean inWater(BlockGetter level, BlockPos pos) {
@@ -32,36 +47,59 @@ public final class TreeShape {
         return false;
     }
 
-    /** Logs and leaves of the tree standing on this base, or an empty list if it is not a tree. */
+    /** Everything belonging to the tree standing on this base, or an empty list if it is not one. */
     public static List<BlockPos> find(BlockGetter level, BlockPos base) {
-        List<BlockPos> logs = new ArrayList<>();
+        Trunk type = type(level.getBlockState(base));
+        if (type == null) return List.of();
+        List<BlockPos> trunk = new ArrayList<>();
         Set<BlockPos> seen = new HashSet<>();
-        logs.add(base.immutable());
+        trunk.add(base.immutable());
         seen.add(base.immutable());
-        for (int i = 0; i < logs.size() && logs.size() < MAX_LOGS; i++) {
-            BlockPos from = logs.get(i);
-            for (BlockPos next : BlockPos.betweenClosed(from.offset(-1, 0, -1), from.offset(1, 1, 1))) {
-                if (!seen.contains(next) && level.getBlockState(next).is(BlockTags.LOGS)) {
-                    BlockPos found = next.immutable();
-                    seen.add(found);
-                    logs.add(found);
+
+        if (type == Trunk.LOG) {
+            for (int i = 0; i < trunk.size() && trunk.size() < MAX_LOGS; i++) {
+                BlockPos from = trunk.get(i);
+                for (BlockPos next : BlockPos.betweenClosed(from.offset(-1, 0, -1), from.offset(1, 1, 1))) {
+                    if (!seen.contains(next) && level.getBlockState(next).is(BlockTags.LOGS)) {
+                        BlockPos found = next.immutable();
+                        seen.add(found);
+                        trunk.add(found);
+                    }
+                }
+            }
+            // a wide foot or long sideways runs of logs is a building, not a tree
+            int foot = 0;
+            for (BlockPos p : trunk) {
+                if (p.getY() == base.getY()) foot++;
+                if (Math.abs(p.getX() - base.getX()) > 5 || Math.abs(p.getZ() - base.getZ()) > 5) return List.of();
+            }
+            if (foot > 4) return List.of();
+        } else {
+            // posts and leaf pillars are followed straight up only, so fence lines and hedges stay
+            BlockPos up = base.above();
+            while (trunk.size() <= 8 && type(level.getBlockState(up)) == type) {
+                trunk.add(up);
+                seen.add(up);
+                up = up.above();
+            }
+            if (type == Trunk.LEAVES) {
+                if (trunk.size() < 2 || trunk.size() > 6) return List.of();
+                for (Direction side : Direction.Plane.HORIZONTAL) {
+                    if (level.getBlockState(base.relative(side)).getBlock() instanceof LeavesBlock) return List.of();
                 }
             }
         }
 
-        // hand-placed leaves never decay; count them only for a tree standing in soil, not on a building
-        boolean soil = level.getBlockState(base.below()).is(BlockTags.DIRT)
-                || level.getBlockState(base.below()).is(BlockTags.SAND);
-        List<BlockPos> all = new ArrayList<>(logs);
-        List<BlockPos> edge = logs;
-        for (int step = 0; step < 4; step++) {
+        List<BlockPos> all = new ArrayList<>(trunk);
+        List<BlockPos> edge = trunk;
+        int steps = type == Trunk.LOG ? 4 : type == Trunk.POST ? 3 : 2;
+        for (int step = 0; step < steps; step++) {
             List<BlockPos> grown = new ArrayList<>();
             for (BlockPos from : edge) {
                 for (Direction side : Direction.values()) {
                     BlockPos next = from.relative(side);
                     if (next.getY() <= base.getY() || all.size() >= MAX_BLOCKS || !seen.add(next)) continue;
-                    BlockState state = level.getBlockState(next);
-                    if (state.getBlock() instanceof LeavesBlock && (soil || !state.getValue(LeavesBlock.PERSISTENT))) {
+                    if (level.getBlockState(next).getBlock() instanceof LeavesBlock) {
                         grown.add(next);
                         all.add(next);
                     }
@@ -69,6 +107,9 @@ public final class TreeShape {
             }
             edge = grown;
         }
-        return all.size() - logs.size() >= 8 ? all : List.of();
+        int leaves = all.size() - trunk.size();
+        if (type == Trunk.LOG && leaves < 3) return List.of();
+        if (type == Trunk.POST && leaves < 1) return List.of();
+        return all;
     }
 }

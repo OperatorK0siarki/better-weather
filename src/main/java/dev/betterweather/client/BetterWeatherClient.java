@@ -12,6 +12,8 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.BushBlock;
 import net.minecraft.world.level.block.LanternBlock;
+import net.minecraft.world.level.block.FenceBlock;
+import net.minecraft.world.level.block.WallBlock;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -67,7 +69,7 @@ public class BetterWeatherClient {
             for (Block block : BuiltInRegistries.BLOCK) {
                 String name = BuiltInRegistries.BLOCK.getKey(block).getPath();
                 boolean sways = block instanceof BushBlock || block instanceof LeavesBlock || block instanceof LanternBlock
-                        || block == Blocks.BAMBOO || name.endsWith("_log") || name.endsWith("_wood");
+                        || block == Blocks.BAMBOO || block instanceof FenceBlock || block instanceof WallBlock || name.endsWith("_log") || name.endsWith("_wood");
                 if (!sways) continue;
                 for (BlockState state : block.getStateDefinition().getPossibleStates()) {
                     event.getModels().computeIfPresent(BlockModelShaper.stateToModelLocation(state),
@@ -96,7 +98,8 @@ public class BetterWeatherClient {
             WeatherRenderer.render(Minecraft.getInstance().gameRenderer.lightTexture(),
                     event.getPartialTick().getGameTimeDeltaPartialTick(false), camera.x, camera.y, camera.z);
         });
-        NeoForge.EVENT_BUS.addListener((ViewportEvent.ComputeFogColor event) -> ClientWeather.fogColor(event));
+        NeoForge.EVENT_BUS.addListener((ViewportEvent.ComputeFogColor event) -> Haze.color(event));
+        NeoForge.EVENT_BUS.addListener((ViewportEvent.RenderFog event) -> Haze.fog(event));
     }
 
     private static class ClumpRenderer extends EntityRenderer<FlyingLeaves> {

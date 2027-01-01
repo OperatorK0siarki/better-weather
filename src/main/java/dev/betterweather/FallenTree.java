@@ -8,7 +8,6 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
@@ -64,7 +63,7 @@ public class FallenTree extends Entity implements IEntityWithComplexSpawn {
             double height = offsets[i * 3 + 1] + 1;
             BlockPos pos = BlockPos.containing(getX() + offsets[i * 3] + dx * height, getY() + 1,
                     getZ() + offsets[i * 3 + 2] + dz * height);
-            if (!state.is(BlockTags.LOGS)) {
+            if (state.getBlock() instanceof net.minecraft.world.level.block.LeavesBlock) {
                 if (i % 4 == 0) {
                     level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, state),
                             pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 6, 0.5, 0.5, 0.5, 0.05);

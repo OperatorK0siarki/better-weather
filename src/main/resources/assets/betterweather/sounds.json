@@ -1,1 +1,1 @@
-{"heavy_rain": {"sounds": [{"name": "betterweather:heavy_rain", "stream": true}]}, "wind": {"sounds": [{"name": "betterweather:wind", "stream": true}]}}
+{"heavy_rain": {"sounds": [{"name": "betterweather:heavy_rain", "stream": true}]}, "wind": {"sounds": [{"name": "betterweather:wind", "stream": true}]}, "branch_hit": {"sounds": ["betterweather:branch0", "betterweather:branch1", "betterweather:branch2", "betterweather:branch3"]}}

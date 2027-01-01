@@ -8,7 +8,6 @@ import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -62,12 +61,14 @@ public class FlyingLeaves extends Entity {
         }
         if (level() instanceof ServerLevel server) {
             Vec3 at = hit.getLocation();
+            if (net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level().getBlockState(pos).getBlock())
+                    .getPath().contains("glass")) {
+                level().destroyBlock(pos, false);
+            }
             server.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, state()), at.x, at.y + 0.1, at.z,
                     14, 0.25, 0.1, 0.25, 0.05);
-            server.playSound(null, at.x, at.y, at.z, SoundEvents.WOOD_HIT, SoundSource.BLOCKS,
-                    0.7f, 0.7f + random.nextFloat() * 0.4f);
-            server.playSound(null, at.x, at.y, at.z, SoundEvents.AZALEA_LEAVES_HIT, SoundSource.BLOCKS,
-                    1f, 0.8f + random.nextFloat() * 0.3f);
+            server.playSound(null, at.x, at.y, at.z, BetterWeather.BRANCH.get(), SoundSource.BLOCKS,
+                    1.1f, 0.85f + random.nextFloat() * 0.3f);
             discard();
         }
     }

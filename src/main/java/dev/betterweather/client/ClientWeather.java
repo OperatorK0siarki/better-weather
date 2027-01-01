@@ -19,7 +19,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.FogType;
-import net.neoforged.neoforge.client.event.ViewportEvent;
 
 
 public final class ClientWeather {
@@ -200,11 +199,4 @@ public final class ClientWeather {
         }
     }
 
-    public static void fogColor(ViewportEvent.ComputeFogColor event) {
-        if (Minecraft.getInstance().gameRenderer.getMainCamera().getFluidInCamera() != FogType.NONE) return;
-        float keep = 1f - rain * (0.75f * heavy + 0.3f * hail + 0.1f * light);
-        event.setRed(event.getRed() * keep);
-        event.setGreen(event.getGreen() * keep);
-        event.setBlue(event.getBlue() * keep);
-    }
 }
