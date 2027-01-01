@@ -55,7 +55,21 @@ public class BetterWeather {
     public static final DeferredHolder<SoundEvent, SoundEvent> HEAVY_RAIN = SOUNDS.register("heavy_rain",
             () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(ID, "heavy_rain")));
 
+    public static final DeferredHolder<EntityType<?>, EntityType<FallenTree>> FALLEN_TREE = ENTITIES.register("fallen_tree",
+            () -> EntityType.Builder.<FallenTree>of(FallenTree::new, MobCategory.MISC)
+                    .sized(0.9f, 0.9f).clientTrackingRange(8).updateInterval(20).build("fallen_tree"));
+    public static final DeferredHolder<SoundEvent, SoundEvent> WIND = SOUNDS.register("wind",
+            () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(ID, "wind")));
+
+    public static void syncWind(MinecraftServer server) {
+        PacketDistributor.sendToAllPlayers(WindPayload.of(WeatherData.get(server).wind));
+    }
+
     public BetterWeather(IEventBus modBus) {
+        if (net.neoforged.fml.ModList.get().isLoaded("sable")) WindSable.register();
+        modBus.addListener((RegisterPayloadHandlersEvent event) -> event.registrar("1").playToClient(
+                WindPayload.TYPE, WindPayload.CODEC,
+                (payload, context) -> Wind.client = payload.wind()));
         BLOCKS.register(modBus);
         ENTITIES.register(modBus);
         SOUNDS.register(modBus);
@@ -65,6 +79,8 @@ public class BetterWeather {
                 (payload, context) -> dev.betterweather.client.ClientWeather.accept(payload)));
 
         NeoForge.EVENT_BUS.addListener(this::commands);
+        NeoForge.EVENT_BUS.addListener((RegisterCommandsEvent event) -> WindCommand.register(event.getDispatcher()));
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.server.ServerStoppedEvent event) -> Wind.server = Wind.CALM);
 
         // Vanilla /weather clear, rain and thunder take over from this mod's weather.
         NeoForge.EVENT_BUS.addListener((CommandEvent event) -> {
@@ -81,6 +97,7 @@ public class BetterWeather {
         NeoForge.EVENT_BUS.addListener((LevelTickEvent.Post event) -> {
             if (event.getLevel() instanceof ServerLevel level && level.dimension() == Level.OVERWORLD) {
                 WeatherTicker.tick(level);
+                WindTicker.tick(level);
             }
         });
 
@@ -89,6 +106,7 @@ public class BetterWeather {
                 WeatherData data = WeatherData.get(player.getServer());
                 data.raining = player.getServer().overworld().getLevelData().isRaining();
                 PacketDistributor.sendToPlayer(player, data.payload());
+                PacketDistributor.sendToPlayer(player, WindPayload.of(data.wind));
             }
         });
     }

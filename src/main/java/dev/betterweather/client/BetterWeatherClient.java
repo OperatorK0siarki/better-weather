@@ -5,6 +5,13 @@ import dev.betterweather.BetterWeather;
 import dev.betterweather.HailStone;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.BiomeColors;
+import net.minecraft.client.renderer.block.BlockModelShaper;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.BushBlock;
+import net.minecraft.world.level.block.LanternBlock;
+import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
@@ -38,7 +45,10 @@ public class BetterWeatherClient {
 
     public BetterWeatherClient(IEventBus modBus) {
         modBus.addListener((EntityRenderersEvent.RegisterRenderers event) ->
-                event.registerEntityRenderer(BetterWeather.HAIL.get(), HailRenderer::new));
+                {
+                    event.registerEntityRenderer(BetterWeather.HAIL.get(), HailRenderer::new);
+                    event.registerEntityRenderer(BetterWeather.FALLEN_TREE.get(), FallenTreeRenderer::new);
+                });
 
         modBus.addListener((RegisterColorHandlersEvent.Block event) -> {
             event.register((state, level, pos, tint) ->
@@ -48,7 +58,18 @@ public class BetterWeatherClient {
                     Blocks.SAND, Blocks.RED_SAND, Blocks.GRAVEL, Blocks.CLAY);
         });
 
+        // everything that can move in the wind gets a model that can be hidden while it is drawn moving
         modBus.addListener((ModelEvent.ModifyBakingResult event) -> {
+            for (Block block : BuiltInRegistries.BLOCK) {
+                String name = BuiltInRegistries.BLOCK.getKey(block).getPath();
+                boolean sways = block instanceof BushBlock || block instanceof LeavesBlock || block instanceof LanternBlock
+                        || block == Blocks.BAMBOO || name.endsWith("_log") || name.endsWith("_wood");
+                if (!sways) continue;
+                for (BlockState state : block.getStateDefinition().getPossibleStates()) {
+                    event.getModels().computeIfPresent(BlockModelShaper.stateToModelLocation(state),
+                            (key, model) -> model instanceof SwayModel ? model : new SwayModel(model));
+                }
+            }
             for (Map.Entry<ModelResourceLocation, BakedModel> entry : event.getModels().entrySet()) {
                 ModelResourceLocation key = entry.getKey();
                 if (key.id().getNamespace().equals("minecraft") && WETTABLE.contains(key.id().getPath())
@@ -58,7 +79,12 @@ public class BetterWeatherClient {
             }
         });
 
-        NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) -> ClientWeather.tick());
+        NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) -> {
+            ClientWind.tick();
+            ClientWeather.tick();
+        });
+        NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) -> WindSway.tick(event));
+        NeoForge.EVENT_BUS.addListener((RenderLevelStageEvent event) -> WindSway.render(event));
         // drawn from a NeoForge event, so other weather mods that replace vanilla rain cannot switch it off
         NeoForge.EVENT_BUS.addListener((RenderLevelStageEvent event) -> {
             if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_WEATHER) return;

@@ -10,6 +10,7 @@ public class WeatherData extends SavedData {
     public float wetness;
     public int hailSize = 3;
     public boolean raining;
+    public Wind wind = Wind.CALM;
 
     public static WeatherData get(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(
@@ -21,6 +22,8 @@ public class WeatherData extends SavedData {
         data.kind = Kind.byId(tag.getInt("kind"));
         data.wetness = tag.getFloat("wetness");
         data.hailSize = Math.max(1, tag.getInt("hailSize"));
+        data.wind = new Wind(tag.getInt("windMode"), tag.getFloat("windSpeed"),
+                tag.getFloat("windHeading"), tag.getLong("windStart"));
         return data;
     }
 
@@ -29,6 +32,10 @@ public class WeatherData extends SavedData {
         tag.putInt("kind", kind.ordinal());
         tag.putFloat("wetness", wetness);
         tag.putInt("hailSize", hailSize);
+        tag.putInt("windMode", wind.mode());
+        tag.putFloat("windSpeed", wind.speed());
+        tag.putFloat("windHeading", wind.heading());
+        tag.putLong("windStart", wind.start());
         return tag;
     }
 

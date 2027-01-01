@@ -1,5 +1,6 @@
 package dev.betterweather.client;
 
+import dev.betterweather.Wind;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
@@ -16,7 +17,32 @@ public final class Effects {
     public static final List<Drop> DROPS = new ArrayList<>();
     public static final List<Puff> PUFFS = new ArrayList<>();
 
+    public static final List<Flyer> FLYERS = new ArrayList<>();
+
     private Effects() {}
+
+    /** kind 0 is a dust streak, 1 a leaf, 2 a twig. */
+    public static class Flyer {
+        public double x, y, z, px, py, pz, vx, vy, vz;
+        public final int kind, colour, life, seed;
+        public int age;
+
+        Flyer(double x, double y, double z, Vec3 air, int kind, int colour) {
+            this.x = this.px = x;
+            this.y = this.py = y;
+            this.z = this.pz = z;
+            this.vx = air.x * 0.6;
+            this.vz = air.z * 0.6;
+            this.kind = kind;
+            this.colour = colour;
+            this.seed = RANDOM.nextInt(10000);
+            this.life = kind == 0 ? 20 + RANDOM.nextInt(20) : 80 + RANDOM.nextInt(100);
+        }
+    }
+
+    public static void flyer(double x, double y, double z, Vec3 air, int kind, int colour) {
+        if (FLYERS.size() < 1500) FLYERS.add(new Flyer(x, y, z, air, kind, colour));
+    }
 
     public static class Ripple {
         public final double x, y, z;
@@ -73,6 +99,7 @@ public final class Effects {
         RIPPLES.clear();
         DROPS.clear();
         PUFFS.clear();
+        FLYERS.clear();
     }
 
     public static void ripple(double x, double y, double z) {
@@ -96,6 +123,28 @@ public final class Effects {
     }
 
     public static void tick(ClientLevel level, Vec3 camera, float mist) {
+        Vec3 air = Wind.client.perTick(level.getGameTime());
+        for (Iterator<Flyer> it = FLYERS.iterator(); it.hasNext(); ) {
+            Flyer f = it.next();
+            f.px = f.x;
+            f.py = f.y;
+            f.pz = f.z;
+            double flutter = f.kind == 0 ? 0.01 : 0.05;
+            f.vx += (air.x - f.vx) * 0.08 + Math.sin((f.age + f.seed) * 0.31) * flutter * 0.2;
+            f.vz += (air.z - f.vz) * 0.08 + Math.cos((f.age + f.seed) * 0.27) * flutter * 0.2;
+            f.vy = f.kind == 0 ? Math.sin((f.age + f.seed) * 0.1) * 0.01
+                    : (f.kind == 2 ? -0.09 : -0.045) + Math.sin((f.age + f.seed) * 0.23) * 0.05;
+            float ground = ClientWeather.heightAt(level, Mth.floor(f.x + f.vx), Mth.floor(f.z + f.vz));
+            // lie where they land; dust just ends
+            if (f.y + f.vy > ground || f.age < 4) {
+                f.x += f.vx;
+                f.y += f.vy;
+                f.z += f.vz;
+            } else if (f.kind == 0) {
+                f.age = f.life;
+            }
+            if (++f.age > f.life) it.remove();
+        }
         RIPPLES.removeIf(r -> ++r.age > r.life);
 
         List<double[]> landed = new ArrayList<>();
@@ -128,8 +177,8 @@ public final class Effects {
             PUFFS.add(new Puff(x, ground + lift, z));
         }
         double time = level.getGameTime();
-        double windX = 0.025 + Math.sin(time * 0.004) * 0.015;
-        double windZ = 0.012 + Math.cos(time * 0.0031) * 0.015;
+        double windX = 0.025 + Math.sin(time * 0.004) * 0.015 + air.x * 0.5;
+        double windZ = 0.012 + Math.cos(time * 0.0031) * 0.015 + air.z * 0.5;
         for (Iterator<Puff> it = PUFFS.iterator(); it.hasNext(); ) {
             Puff p = it.next();
             p.px = p.x;

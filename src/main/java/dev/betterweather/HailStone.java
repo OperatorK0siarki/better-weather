@@ -103,6 +103,10 @@ public class HailStone extends Entity {
 
         Vec3 v = getDeltaMovement();
         v = new Vec3(v.x, Math.max(v.y - 0.04, -1.6), v.z);
+        if (bounces == 0) {
+            Vec3 air = Wind.of(level()).perTick(level().getGameTime());
+            v = v.add((air.x * 0.5 - v.x) * 0.03, 0, (air.z * 0.5 - v.z) * 0.03);
+        }
         spin += bounces == 0 ? 0.45f : (float) Math.min(1.2, v.horizontalDistance() / Math.max(0.03, edge()));
         Vec3 from = position();
         Vec3 to = from.add(v);

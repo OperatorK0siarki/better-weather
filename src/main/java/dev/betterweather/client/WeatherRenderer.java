@@ -45,6 +45,7 @@ public final class WeatherRenderer {
             clouds(level, partialTick, camX, camY, camZ);
             ripples(partialTick, camX, camY, camZ);
             drops(partialTick, camX, camY, camZ);
+            flyers(partialTick, camX, camY, camZ);
             mist(level, partialTick, camX, camY, camZ);
         }
 
@@ -91,17 +92,21 @@ public final class WeatherRenderer {
         double width = 36, height = 30;
         double time = (level.getGameTime() % 72000) + partialTick;
         float rain = ClientWeather.rainStrength();
+        double driftX = Mth.lerp(partialTick, ClientWind.lastX, ClientWind.carriedX);
+        double driftZ = Mth.lerp(partialTick, ClientWind.lastZ, ClientWind.carriedZ);
         BufferBuilder buffer = quads();
         for (int i = 0; i < count; i++) {
             float fall = speed * (0.85f + s[i * 4 + 3] * 0.3f);
-            double dx = wrap(s[i * 4] * width - camX, width) - width / 2;
-            double dz = wrap(s[i * 4 + 2] * width - camZ, width) - width / 2;
+            double dx = wrap(s[i * 4] * width + driftX - camX, width) - width / 2;
+            double dz = wrap(s[i * 4 + 2] * width + driftZ - camZ, width) - width / 2;
             double dy = wrap(s[i * 4 + 1] * height - time * fall - camY, height) - 10;
             double x = camX + dx, y = camY + dy, z = camZ + dz;
             float top = ClientWeather.heightAt(level, Mth.floor(x), Mth.floor(z));
             if (y + length <= top) continue;
             float bottom = (float) (Math.max(y, top) - camY);
             float high = (float) (dy + length);
+            // the streak leans with the wind: its upper end is where the drop just was
+            float leanX = (float) (-ClientWind.rainX / fall * length), leanZ = (float) (-ClientWind.rainZ / fall * length);
             float flat = (float) Math.sqrt(dx * dx + dz * dz) + 0.0001f;
             float rx = (float) (-dz / flat) * 0.011f, rz = (float) (dx / flat) * 0.011f;
             // fade at the sides of the box and right in front of the eyes
@@ -110,8 +115,8 @@ public final class WeatherRenderer {
             float px = (float) dx, pz = (float) dz;
             buffer.addVertex(px - rx, bottom, pz - rz).setColor(RAIN_R, RAIN_G, RAIN_B, alpha);
             buffer.addVertex(px + rx, bottom, pz + rz).setColor(RAIN_R, RAIN_G, RAIN_B, alpha);
-            buffer.addVertex(px + rx, high, pz + rz).setColor(RAIN_R, RAIN_G, RAIN_B, alpha * 0.35f);
-            buffer.addVertex(px - rx, high, pz - rz).setColor(RAIN_R, RAIN_G, RAIN_B, alpha * 0.35f);
+            buffer.addVertex(px + rx + leanX, high, pz + rz + leanZ).setColor(RAIN_R, RAIN_G, RAIN_B, alpha * 0.35f);
+            buffer.addVertex(px - rx + leanX, high, pz - rz + leanZ).setColor(RAIN_R, RAIN_G, RAIN_B, alpha * 0.35f);
         }
         draw(buffer);
     }
@@ -201,6 +206,35 @@ public final class WeatherRenderer {
             buffer.addVertex(x + rx, y, z + rz).setColor(RAIN_R, RAIN_G, RAIN_B, alpha);
             buffer.addVertex(x + tx + rx * 0.4f, y + ty + 0.02f, z + tz + rz * 0.4f).setColor(RAIN_R, RAIN_G, RAIN_B, alpha * 0.3f);
             buffer.addVertex(x + tx - rx * 0.4f, y + ty + 0.02f, z + tz - rz * 0.4f).setColor(RAIN_R, RAIN_G, RAIN_B, alpha * 0.3f);
+        }
+        draw(buffer);
+    }
+
+    private static void flyers(float partialTick, double camX, double camY, double camZ) {
+        if (Effects.FLYERS.isEmpty()) return;
+        BufferBuilder buffer = quads();
+        for (Effects.Flyer f : Effects.FLYERS) {
+            float x = (float) (Mth.lerp(partialTick, f.px, f.x) - camX);
+            float y = (float) (Mth.lerp(partialTick, f.py, f.y) - camY);
+            float z = (float) (Mth.lerp(partialTick, f.pz, f.z) - camZ);
+            float r = (f.colour >> 16 & 255) / 255f, g = (f.colour >> 8 & 255) / 255f, b = (f.colour & 255) / 255f;
+            float ax, ay, az, bx, by, bz, alpha;
+            if (f.kind == 0) {
+                ax = (float) (f.vx * 0.7); ay = (float) (f.vy * 0.7); az = (float) (f.vz * 0.7);
+                bx = 0; by = 0.008f; bz = 0;
+                alpha = 0.25f * Mth.clamp((f.life - f.age) / 8f, 0f, 1f);
+            } else {
+                // tumbling: two directions turning at different rates
+                float t = (f.age + partialTick) * 0.45f + f.seed;
+                float length = f.kind == 2 ? 0.34f : 0.09f, width = f.kind == 2 ? 0.022f : 0.06f;
+                ax = Mth.cos(t) * length; ay = Mth.sin(t * 0.7f) * length; az = Mth.sin(t) * length;
+                bx = -Mth.sin(t) * width; by = Mth.cos(t * 1.3f) * width; bz = Mth.cos(t) * width;
+                alpha = 1f;
+            }
+            buffer.addVertex(x - ax - bx, y - ay - by, z - az - bz).setColor(r, g, b, alpha);
+            buffer.addVertex(x - ax + bx, y - ay + by, z - az + bz).setColor(r, g, b, alpha);
+            buffer.addVertex(x + ax + bx, y + ay + by, z + az + bz).setColor(r, g, b, alpha);
+            buffer.addVertex(x + ax - bx, y + ay - by, z + az - bz).setColor(r, g, b, alpha);
         }
         draw(buffer);
     }
