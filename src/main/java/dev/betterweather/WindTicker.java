@@ -65,6 +65,7 @@ public final class WindTicker {
                 if (level.hasChunkAt(new BlockPos(x, 0, z))) damage(level, x, z, speed, random);
             }
             if (speed > 150) glass(level, player, data.wind.direction(time), random);
+            if (speed > 50) tear(level, player, speed, random);
         }
         push(level, data.wind, speed);
     }
@@ -107,17 +108,86 @@ public final class WindTicker {
             }
             return;
         }
-        if (speed < 90 || level.getGameTime() - lastFelled < 8) return;
-        float chance = (speed - 90) / 100f;
-        if (random.nextFloat() >= chance * chance * 0.15f) return;
+        if (speed < 65 || level.getGameTime() - lastFelled < 8) return;
+        float chance = (speed - 60) / 100f;
+        if (random.nextFloat() >= chance * chance * 0.18f) return;
         if (!(state.getBlock() instanceof LeavesBlock) && !state.is(BlockTags.LOGS)) return;
 
         // go down through the crown to the foot of the trunk
-        BlockPos at = pos;
-        for (int i = 0; i < 16 && !level.getBlockState(at).is(BlockTags.LOGS); i++) at = at.below();
-        if (!level.getBlockState(at).is(BlockTags.LOGS)) return;
+        BlockPos at = trunk(level, pos);
+        if (at == null) return;
         while (level.getBlockState(at.below()).is(BlockTags.LOGS)) at = at.below();
-        fell(level, at);
+        // gales bend trees; only the strongest winds mostly bring them down
+        if (random.nextFloat() < (speed < 110 ? 0.15f : 0.7f)) fell(level, at);
+        else bend(level, at, speed > 130 ? 3 : 2);
+    }
+
+    /** A log near the middle of the crown that this block belongs to. */
+    private static BlockPos trunk(ServerLevel level, BlockPos from) {
+        for (int down = 0; down < 14; down++) {
+            for (int r = 0; r <= 3; r++) {
+                for (int dx = -r; dx <= r; dx++) {
+                    for (int dz = -r; dz <= r; dz++) {
+                        BlockPos at = from.offset(dx, -down, dz);
+                        if (level.getBlockState(at).is(BlockTags.LOGS)) return at;
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Pushes the upper part of a tree downwind for good. */
+    private static void bend(ServerLevel level, BlockPos base, int lean) {
+        List<BlockPos> tree = TreeShape.find(level, base);
+        if (tree.isEmpty()) return;
+        int height = 1;
+        BlockPos top = base;
+        for (BlockPos p : tree) {
+            height = Math.max(height, p.getY() - base.getY());
+            if (level.getBlockState(p).is(BlockTags.LOGS) && p.getY() > top.getY()) top = p;
+        }
+        // already leaning
+        if (Math.abs(top.getX() - base.getX()) >= 2 || Math.abs(top.getZ() - base.getZ()) >= 2) return;
+        lastFelled = level.getGameTime();
+        Vec3 d = Wind.server.direction(level.getGameTime());
+        List<BlockState> states = new ArrayList<>();
+        for (BlockPos p : tree) states.add(level.getBlockState(p));
+        // 2 = tell clients, 16 = no neighbour updates, so nothing decays or pops off half way
+        for (BlockPos p : tree) level.setBlock(p, Blocks.AIR.defaultBlockState(), 18);
+        for (int i = 0; i < tree.size(); i++) {
+            BlockPos p = tree.get(i);
+            double share = (double) (p.getY() - base.getY()) / height;
+            double shift = lean * share * share;
+            BlockPos to = p.offset((int) Math.round(d.x * shift), 0, (int) Math.round(d.z * shift));
+            if (!level.getBlockState(to).canBeReplaced()) to = p;
+            BlockState state = states.get(i);
+            if (state.getBlock() instanceof LeavesBlock) state = state.setValue(LeavesBlock.PERSISTENT, true);
+            if (level.getBlockState(to).canBeReplaced()) level.setBlock(to, state, 18);
+        }
+        level.playSound(null, base, net.minecraft.sounds.SoundEvents.ZOMBIE_ATTACK_WOODEN_DOOR,
+                net.minecraft.sounds.SoundSource.BLOCKS, 0.8f, 0.5f);
+    }
+
+    /** A clump of leaves rips away from an exposed part of a crown. */
+    private static void tear(ServerLevel level, ServerPlayer player, float speed, RandomSource random) {
+        for (int i = 0; i < 30; i++) {
+            int x = player.getBlockX() + random.nextInt(49) - 24;
+            int z = player.getBlockZ() + random.nextInt(49) - 24;
+            if (!level.hasChunkAt(new BlockPos(x, 0, z))) continue;
+            BlockPos pos = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) - 1, z);
+            BlockState state = level.getBlockState(pos);
+            if (!(state.getBlock() instanceof LeavesBlock)) continue;
+            if (random.nextFloat() >= (speed - 50) / 250f) return;
+            level.setBlock(pos, Blocks.AIR.defaultBlockState(), 18);
+            FlyingLeaves clump = new FlyingLeaves(BetterWeather.LEAF_CLUMP.get(), level);
+            clump.setState(state);
+            clump.setPos(x + 0.5, pos.getY() + 0.2, z + 0.5);
+            Vec3 air = Wind.server.perTick(level.getGameTime());
+            clump.setDeltaMovement(air.x * 0.35, 0.08 + random.nextDouble() * 0.12, air.z * 0.35);
+            level.addFreshEntity(clump);
+            return;
+        }
     }
 
     private static void fell(ServerLevel level, BlockPos base) {
@@ -164,7 +234,7 @@ public final class WindTicker {
         }
         for (Entity e : entities) {
             if (e instanceof net.minecraft.world.entity.player.Player || e instanceof HailStone
-                    || e instanceof FallenTree || e instanceof LightningBolt
+                    || e instanceof FallenTree || e instanceof FlyingLeaves || e instanceof LightningBolt
                     || e.isRemoved() || e.isPassenger() || e.noPhysics) continue;
             if (wind.exposed(level, e.position(), time)) e.setDeltaMovement(e.getDeltaMovement().add(push));
         }

@@ -20,7 +20,7 @@ import net.neoforged.neoforge.entity.IEntityWithComplexSpawn;
 
 /** A tree blown over. It tips downwind, then lies there as logs. */
 public class FallenTree extends Entity implements IEntityWithComplexSpawn {
-    public static final int FALL_TIME = 45;
+    public static final int FALL_TIME = 55;
     private int[] offsets = new int[0];
     private int[] states = new int[0];
     private float heading;
@@ -43,7 +43,14 @@ public class FallenTree extends Entity implements IEntityWithComplexSpawn {
     @Override
     public void tick() {
         super.tick();
-        if (level().isClientSide || tickCount < FALL_TIME) return;
+        if (level().isClientSide) return;
+        if (tickCount == FALL_TIME - 10) {
+            level().playSound(null, blockPosition(), net.minecraft.sounds.SoundEvents.GENERIC_BIG_FALL,
+                    net.minecraft.sounds.SoundSource.BLOCKS, 2f, 0.5f);
+            level().playSound(null, blockPosition(), net.minecraft.sounds.SoundEvents.AZALEA_LEAVES_BREAK,
+                    net.minecraft.sounds.SoundSource.BLOCKS, 2f, 0.7f);
+        }
+        if (tickCount < FALL_TIME) return;
         lie((ServerLevel) level());
         discard();
     }

@@ -55,7 +55,10 @@ public final class ClientWind {
 
         BlockPos eye = mc.gameRenderer.getMainCamera().getBlockPosition();
         outside += Mth.clamp(level.getBrightness(LightLayer.SKY, eye) / 15f - outside, -0.04f, 0.04f);
-        if (speed < 5) return;
+        if (speed < 5) {
+            if (sky) leaves(level, eye, air, 2);
+            return;
+        }
 
         if (howl == null || howl.isStopped() || !mc.getSoundManager().isActive(howl)) {
             howl = new Howl();
@@ -79,14 +82,18 @@ public final class ClientWind {
             }
         }
         // leaves, and now and then a twig, torn from the trees
+        leaves(level, eye, air, 6 + (int) (speed * speed / 40));
+    }
+
+    private static void leaves(ClientLevel level, BlockPos eye, Vec3 air, int tries) {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        for (int i = 0; i < (int) (speed * 1.2f); i++) {
+        for (int i = 0; i < tries; i++) {
             int x = eye.getX() + RANDOM.nextInt(49) - 24;
             int z = eye.getZ() + RANDOM.nextInt(49) - 24;
             int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
             pos.set(x, top - 1 - RANDOM.nextInt(3), z);
             BlockState state = level.getBlockState(pos);
-            if (!(state.getBlock() instanceof LeavesBlock) || RANDOM.nextFloat() > 0.25f) continue;
+            if (!(state.getBlock() instanceof LeavesBlock) || RANDOM.nextFloat() > 0.2f) continue;
             double px = x + RANDOM.nextDouble(), py = pos.getY() + RANDOM.nextDouble(), pz = z + RANDOM.nextDouble();
             if (RANDOM.nextInt(30) == 0) Effects.flyer(px, py, pz, air, 2, 0x6B4A2B);
             else Effects.flyer(px, py, pz, air, 1, BiomeColors.getAverageFoliageColor(level, pos));

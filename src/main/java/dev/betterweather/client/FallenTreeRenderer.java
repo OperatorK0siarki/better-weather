@@ -9,6 +9,7 @@ import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.level.block.Block;
 import org.joml.Quaternionf;
@@ -25,7 +26,10 @@ class FallenTreeRenderer extends EntityRenderer<FallenTree> {
     public void render(FallenTree tree, float yaw, float partialTick, PoseStack pose,
                        MultiBufferSource buffers, int light) {
         float t = Math.min(1f, (tree.tickCount + partialTick) / (float) FallenTree.FALL_TIME);
-        float angle = (float) (Math.PI / 2) * t * t; // tips faster as it goes
+        // slow to start, then faster; one small bounce when the crown hits
+        float swing = Math.min(1f, t / 0.82f);
+        float bounce = t > 0.82f ? Mth.sin((t - 0.82f) / 0.18f * Mth.PI) * 0.09f : 0f;
+        float angle = (float) (Math.PI / 2) * (float) Math.pow(swing, 2.4) - bounce;
         double heading = Math.toRadians(tree.heading());
         float dx = (float) Math.sin(heading), dz = (float) -Math.cos(heading);
 

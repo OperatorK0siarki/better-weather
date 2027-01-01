@@ -58,6 +58,9 @@ public class BetterWeather {
     public static final DeferredHolder<EntityType<?>, EntityType<FallenTree>> FALLEN_TREE = ENTITIES.register("fallen_tree",
             () -> EntityType.Builder.<FallenTree>of(FallenTree::new, MobCategory.MISC)
                     .sized(0.9f, 0.9f).clientTrackingRange(8).updateInterval(20).build("fallen_tree"));
+    public static final DeferredHolder<EntityType<?>, EntityType<FlyingLeaves>> LEAF_CLUMP = ENTITIES.register("leaf_clump",
+            () -> EntityType.Builder.<FlyingLeaves>of(FlyingLeaves::new, MobCategory.MISC)
+                    .sized(0.6f, 0.6f).noSave().clientTrackingRange(6).updateInterval(3).build("leaf_clump"));
     public static final DeferredHolder<SoundEvent, SoundEvent> WIND = SOUNDS.register("wind",
             () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(ID, "wind")));
 

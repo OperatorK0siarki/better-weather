@@ -49,6 +49,9 @@ public final class TreeShape {
             }
         }
 
+        // hand-placed leaves never decay; count them only for a tree standing in soil, not on a building
+        boolean soil = level.getBlockState(base.below()).is(BlockTags.DIRT)
+                || level.getBlockState(base.below()).is(BlockTags.SAND);
         List<BlockPos> all = new ArrayList<>(logs);
         List<BlockPos> edge = logs;
         for (int step = 0; step < 4; step++) {
@@ -58,7 +61,7 @@ public final class TreeShape {
                     BlockPos next = from.relative(side);
                     if (next.getY() <= base.getY() || all.size() >= MAX_BLOCKS || !seen.add(next)) continue;
                     BlockState state = level.getBlockState(next);
-                    if (state.getBlock() instanceof LeavesBlock && !state.getValue(LeavesBlock.PERSISTENT)) {
+                    if (state.getBlock() instanceof LeavesBlock && (soil || !state.getValue(LeavesBlock.PERSISTENT))) {
                         grown.add(next);
                         all.add(next);
                     }

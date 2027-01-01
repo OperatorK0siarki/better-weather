@@ -2,6 +2,9 @@ package dev.betterweather.client;
 
 import dev.betterweather.Wind;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.Vec3;
@@ -26,6 +29,7 @@ public final class Effects {
         public double x, y, z, px, py, pz, vx, vy, vz;
         public final int kind, colour, life, seed;
         public int age;
+        public boolean resting;
 
         Flyer(double x, double y, double z, Vec3 air, int kind, int colour) {
             this.x = this.px = x;
@@ -41,7 +45,7 @@ public final class Effects {
     }
 
     public static void flyer(double x, double y, double z, Vec3 air, int kind, int colour) {
-        if (FLYERS.size() < 1500) FLYERS.add(new Flyer(x, y, z, air, kind, colour));
+        if (FLYERS.size() < 2500) FLYERS.add(new Flyer(x, y, z, air, kind, colour));
     }
 
     public static class Ripple {
@@ -89,7 +93,7 @@ public final class Effects {
             this.x = this.px = x;
             this.y = this.py = y;
             this.z = this.pz = z;
-            this.radius = 2f + RANDOM.nextFloat() * 2.5f;
+            this.radius = 2.5f + RANDOM.nextFloat() * 4f;
             this.life = 400 + RANDOM.nextInt(300);
             this.seed = RANDOM.nextInt(10000);
         }
@@ -129,19 +133,32 @@ public final class Effects {
             f.px = f.x;
             f.py = f.y;
             f.pz = f.z;
+            if (f.resting) {
+                // a strong gust picks it up again
+                if (air.lengthSqr() > 1 && RANDOM.nextInt(40) == 0) {
+                    f.resting = false;
+                    f.y += 0.15;
+                }
+                if (++f.age > f.life) it.remove();
+                continue;
+            }
             double flutter = f.kind == 0 ? 0.01 : 0.05;
             f.vx += (air.x - f.vx) * 0.08 + Math.sin((f.age + f.seed) * 0.31) * flutter * 0.2;
             f.vz += (air.z - f.vz) * 0.08 + Math.cos((f.age + f.seed) * 0.27) * flutter * 0.2;
             f.vy = f.kind == 0 ? Math.sin((f.age + f.seed) * 0.1) * 0.01
                     : (f.kind == 2 ? -0.09 : -0.045) + Math.sin((f.age + f.seed) * 0.23) * 0.05;
-            float ground = ClientWeather.heightAt(level, Mth.floor(f.x + f.vx), Mth.floor(f.z + f.vz));
-            // lie where they land; dust just ends
-            if (f.y + f.vy > ground || f.age < 4) {
+            BlockPos next = BlockPos.containing(f.x + f.vx, f.y + f.vy, f.z + f.vz);
+            BlockState in = level.getBlockState(next);
+            // they pass through foliage and stop only on something solid
+            if (in.getBlock() instanceof LeavesBlock || in.getCollisionShape(level, next).isEmpty()) {
                 f.x += f.vx;
                 f.y += f.vy;
                 f.z += f.vz;
             } else if (f.kind == 0) {
                 f.age = f.life;
+            } else {
+                f.vx = f.vy = f.vz = 0;
+                f.resting = true;
             }
             if (++f.age > f.life) it.remove();
         }
@@ -165,8 +182,8 @@ public final class Effects {
         for (double[] p : landed) splash(p[0], p[1], p[2]);
 
         // mist: born near the ground, drifts with the wind, follows the shape of what is under it
-        int wanted = (int) (170 * Mth.clamp(mist, 0f, 1f));
-        for (int i = 0; i < 3 && PUFFS.size() < wanted; i++) {
+        int wanted = (int) (420 * Mth.clamp(mist, 0f, 1f));
+        for (int i = 0; i < 8 && PUFFS.size() < wanted; i++) {
             float angle = RANDOM.nextFloat() * Mth.TWO_PI;
             double distance = 4 + RANDOM.nextDouble() * 36;
             double x = camera.x + Mth.cos(angle) * distance;

@@ -2,6 +2,8 @@ package dev.betterweather.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.betterweather.BetterWeather;
+import dev.betterweather.FlyingLeaves;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import dev.betterweather.HailStone;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.BiomeColors;
@@ -48,6 +50,8 @@ public class BetterWeatherClient {
                 {
                     event.registerEntityRenderer(BetterWeather.HAIL.get(), HailRenderer::new);
                     event.registerEntityRenderer(BetterWeather.FALLEN_TREE.get(), FallenTreeRenderer::new);
+                    event.registerEntityRenderer(BetterWeather.LEAF_CLUMP.get(), ClumpRenderer::new);
+                    event.registerBlockEntityRenderer(BlockEntityType.BANNER, WindBannerRenderer::new);
                 });
 
         modBus.addListener((RegisterColorHandlersEvent.Block event) -> {
@@ -93,6 +97,36 @@ public class BetterWeatherClient {
                     event.getPartialTick().getGameTimeDeltaPartialTick(false), camera.x, camera.y, camera.z);
         });
         NeoForge.EVENT_BUS.addListener((ViewportEvent.ComputeFogColor event) -> ClientWeather.fogColor(event));
+    }
+
+    private static class ClumpRenderer extends EntityRenderer<FlyingLeaves> {
+        ClumpRenderer(EntityRendererProvider.Context context) {
+            super(context);
+        }
+
+        @Override
+        public void render(FlyingLeaves clump, float yaw, float partialTick, PoseStack pose, MultiBufferSource buffers, int light) {
+            float turn = (clump.tickCount + partialTick) * 0.17f + clump.getId();
+            pose.pushPose();
+            pose.translate(0, 0.3, 0);
+            pose.mulPose(new Quaternionf().rotationXYZ(turn, turn * 0.6f, turn * 0.8f));
+            // two thin, crossed slabs look more like a torn branch than a cube
+            for (int i = 0; i < 2; i++) {
+                pose.pushPose();
+                if (i == 1) pose.mulPose(new Quaternionf().rotationY(1.2f));
+                pose.scale(0.75f, 0.28f, 0.5f);
+                pose.translate(-0.5, -0.5, -0.5);
+                Minecraft.getInstance().getBlockRenderer().renderSingleBlock(
+                        clump.state(), pose, buffers, light, OverlayTexture.NO_OVERLAY);
+                pose.popPose();
+            }
+            pose.popPose();
+        }
+
+        @Override
+        public ResourceLocation getTextureLocation(FlyingLeaves clump) {
+            return TextureAtlas.LOCATION_BLOCKS;
+        }
     }
 
     private static class HailRenderer extends EntityRenderer<HailStone> {

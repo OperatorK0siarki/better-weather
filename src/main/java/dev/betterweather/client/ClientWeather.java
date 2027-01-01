@@ -48,6 +48,10 @@ public final class ClientWeather {
         return wetStage == 1 ? 0xC4C1BE : 0x8E8A87;
     }
 
+    public static float wetness() {
+        return wetness;
+    }
+
     public static float rainStrength() {
         return rain;
     }
@@ -103,7 +107,7 @@ public final class ClientWeather {
         }
         float normal = Math.max(0f, 1f - heavy - light - hail);
         Effects.tick(level, mc.gameRenderer.getMainCamera().getPosition(),
-                rain * (heavy + normal * 0.45f + light * 0.2f + hail * 0.35f));
+                rain * (heavy + normal * 0.75f + light * 0.4f + hail * 0.45f));
 
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         boolean wetWeather = rain > 0.2f && kind != Kind.HAIL;

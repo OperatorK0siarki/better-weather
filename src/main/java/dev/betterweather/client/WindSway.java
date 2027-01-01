@@ -89,10 +89,16 @@ class WindSway {
             if (state.isAir()) continue;
             boolean column = state.is(Blocks.BAMBOO) || state.is(Blocks.KELP) || state.is(Blocks.KELP_PLANT);
 
-            if (TreeShape.isBase(level, pos) && disturbed(level, pos)) {
+            if (TreeShape.isBase(level, pos)) {
                 List<BlockPos> tree = TreeShape.find(level, pos);
                 int height = 1;
-                for (BlockPos part : tree) height = Math.max(height, part.getY() - pos.getY() + 1);
+                BlockPos crown = pos;
+                for (BlockPos part : tree) {
+                    height = Math.max(height, part.getY() - pos.getY() + 1);
+                    if (part.getY() > crown.getY()) crown = part;
+                }
+                // open to the sky above the crown, not down inside the trunk
+                if (tree.isEmpty() || level.getBrightness(LightLayer.SKY, crown.above()) < 9) continue;
                 for (BlockPos part : tree) found.put(part, new Part(Kind.TREE, pos.getY(), height));
             } else if (column) {
                 BlockPos base = pos.immutable();
@@ -177,19 +183,28 @@ class WindSway {
                 shear(pose, flow, top * low / part.height(), top * (low + 1) / part.height());
             }
             case COLUMN, TREE -> {
-                double limit = part.kind() == Kind.TREE ? 0.15 : 0.25;
-                double top = Math.min(speed * limit, part.height() * 0.4) * (1 + 0.12 * wave);
+                double limit = part.kind() == Kind.TREE ? 0.24 : 0.28;
+                // a tree leans downwind and heaves slowly with the gusts
+                double heave = part.kind() == Kind.TREE
+                        ? 1 + 0.22 * Math.sin(time * 0.06 + phase) + 0.08 * wave : 1 + 0.12 * wave;
+                double top = Math.min(speed * limit, part.height() * 0.5) * heave;
                 double a = (double) low / part.height();
                 double b = (double) (low + 1) / part.height();
                 shear(pose, flow, top * a * a, top * b * b);
             }
             case LEAVES -> {
-                double push = Math.min(speed * 0.012, 0.12) * (1 + wave);
-                double shake = Math.min(speed, 12) * 0.006;
-                double jitter = pos.getX() * 2.1 + pos.getY() * 3.7 + pos.getZ() * 5.3;
-                pose.translate(flow.x * push + Math.sin(time * 1.4 + jitter) * shake,
-                        0.02 * wave + Math.sin(time * 1.9 + jitter) * shake * 0.6,
-                        flow.z * push + Math.cos(time * 1.6 + jitter) * shake);
+                // gusts roll through the crown downwind; each clump also twists on its twig
+                double along = pos.getX() * flow.x + pos.getZ() * flow.z;
+                double gust = 0.5 + 0.5 * Math.sin(along * 0.45 - time * 0.22 + pos.getY() * 0.3);
+                double own = pos.getX() * 2.1 + pos.getY() * 3.7 + pos.getZ() * 5.3;
+                double push = Math.min(speed * 0.022, 0.24) * (0.35 + gust);
+                double twist = Math.toRadians(Math.min(speed * 1.3, 14)) * (0.4 + gust);
+                pose.translate(flow.x * push, Math.sin(time * 0.31 + own) * Math.min(speed, 12) * 0.004, flow.z * push);
+                pose.translate(0.5, 0.5, 0.5);
+                pose.mulPose(new Quaternionf().rotationXYZ((float) (Math.sin(time * 0.43 + own) * twist),
+                        (float) (Math.sin(time * 0.29 + own * 1.7) * twist * 0.6),
+                        (float) (Math.cos(time * 0.37 + own * 0.6) * twist)));
+                pose.translate(-0.5, -0.5, -0.5);
             }
             case LANTERN -> {
                 double angle = Math.toRadians(Math.min(speed * 6, 55) * (1 + 0.2 * wave));

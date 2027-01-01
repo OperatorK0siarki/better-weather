@@ -26,8 +26,12 @@ public final class WeatherRenderer {
         if (level == null || !level.dimensionType().hasSkyLight()) return false;
         if (ClientWeather.kind == Kind.HAIL) return true;
         BlockPos cam = BlockPos.containing(camX, camY, camZ);
-        return ClientWeather.rainStrength() > 0
-                && level.getBiome(cam).value().getPrecipitationAt(cam) == Biome.Precipitation.RAIN;
+        if (ClientWeather.rainStrength() <= 0) return false;
+        // also draw when only the surroundings are rainy, as vanilla's rain is blank now
+        for (BlockPos at : new BlockPos[]{cam, cam.east(12), cam.west(12), cam.north(12), cam.south(12)}) {
+            if (level.getBiome(at).value().getPrecipitationAt(at) == Biome.Precipitation.RAIN) return true;
+        }
+        return false;
     }
 
     public static void render(LightTexture lightTexture, float partialTick, double camX, double camY, double camZ) {
@@ -210,6 +214,14 @@ public final class WeatherRenderer {
         draw(buffer);
     }
 
+    /** Outlines of five leaves as (along, across) pairs: oval, pointed, round, maple-like, willow. */
+    private static final float[][] LEAVES = {
+            {-1f, 0f, -0.6f, 0.45f, 0f, 0.6f, 0.6f, 0.45f, 1f, 0f, 0.6f, -0.45f, 0f, -0.6f, -0.6f, -0.45f},
+            {-1f, 0f, -0.55f, 0.55f, -0.1f, 0.6f, 0.45f, 0.3f, 1.25f, 0f, 0.45f, -0.3f, -0.1f, -0.6f, -0.55f, -0.55f},
+            {-0.8f, 0f, -0.6f, 0.65f, 0f, 0.85f, 0.65f, 0.6f, 0.8f, 0f, 0.65f, -0.6f, 0f, -0.85f, -0.6f, -0.65f},
+            {-0.9f, 0f, -0.3f, 0.9f, -0.05f, 0.35f, 0.65f, 0.65f, 1.1f, 0f, 0.65f, -0.65f, -0.05f, -0.35f, -0.3f, -0.9f},
+            {-1.4f, 0f, -0.8f, 0.2f, 0f, 0.28f, 0.8f, 0.2f, 1.5f, 0f, 0.8f, -0.2f, 0f, -0.28f, -0.8f, -0.2f}};
+
     private static void flyers(float partialTick, double camX, double camY, double camZ) {
         if (Effects.FLYERS.isEmpty()) return;
         BufferBuilder buffer = quads();
@@ -217,26 +229,53 @@ public final class WeatherRenderer {
             float x = (float) (Mth.lerp(partialTick, f.px, f.x) - camX);
             float y = (float) (Mth.lerp(partialTick, f.py, f.y) - camY);
             float z = (float) (Mth.lerp(partialTick, f.pz, f.z) - camZ);
-            float r = (f.colour >> 16 & 255) / 255f, g = (f.colour >> 8 & 255) / 255f, b = (f.colour & 255) / 255f;
-            float ax, ay, az, bx, by, bz, alpha;
+            float shade = f.kind == 1 ? 0.75f + (f.seed % 40) / 100f : 1f;
+            float r = Math.min(1f, (f.colour >> 16 & 255) / 255f * shade * (f.seed % 11 == 0 ? 1.8f : 1f));
+            float g = Math.min(1f, (f.colour >> 8 & 255) / 255f * shade);
+            float b = (f.colour & 255) / 255f * shade;
             if (f.kind == 0) {
-                ax = (float) (f.vx * 0.7); ay = (float) (f.vy * 0.7); az = (float) (f.vz * 0.7);
-                bx = 0; by = 0.008f; bz = 0;
-                alpha = 0.25f * Mth.clamp((f.life - f.age) / 8f, 0f, 1f);
-            } else {
-                // tumbling: two directions turning at different rates
-                float t = (f.age + partialTick) * 0.45f + f.seed;
-                float length = f.kind == 2 ? 0.34f : 0.09f, width = f.kind == 2 ? 0.022f : 0.06f;
-                ax = Mth.cos(t) * length; ay = Mth.sin(t * 0.7f) * length; az = Mth.sin(t) * length;
-                bx = -Mth.sin(t) * width; by = Mth.cos(t * 1.3f) * width; bz = Mth.cos(t) * width;
-                alpha = 1f;
+                float ax = (float) (f.vx * 0.7), ay = (float) (f.vy * 0.7), az = (float) (f.vz * 0.7);
+                float alpha = 0.25f * Mth.clamp((f.life - f.age) / 8f, 0f, 1f);
+                card(buffer, x, y, z, ax, ay, az, 0, 0.008f, 0, r, g, b, alpha);
+                continue;
             }
-            buffer.addVertex(x - ax - bx, y - ay - by, z - az - bz).setColor(r, g, b, alpha);
-            buffer.addVertex(x - ax + bx, y - ay + by, z - az + bz).setColor(r, g, b, alpha);
-            buffer.addVertex(x + ax + bx, y + ay + by, z + az + bz).setColor(r, g, b, alpha);
-            buffer.addVertex(x + ax - bx, y + ay - by, z + az - bz).setColor(r, g, b, alpha);
+            // tumbling in the air, flat once it has landed
+            float t = f.resting ? f.seed : (f.age + partialTick) * (0.2f + (f.seed % 7) * 0.05f) + f.seed;
+            float tip = f.resting ? 0f : Mth.sin(t * 0.7f) * 1.2f;
+            float ux = Mth.cos(t) * Mth.cos(tip), uy = Mth.sin(tip), uz = Mth.sin(t) * Mth.cos(tip);
+            float roll = f.resting ? 0f : t * 1.3f;
+            float vx = -Mth.sin(t) * Mth.cos(roll), vy = Mth.sin(roll), vz = Mth.cos(t) * Mth.cos(roll);
+            if (f.resting) y += 0.015f;
+            if (f.kind == 2) {
+                card(buffer, x, y, z, ux * 0.34f, uy * 0.34f, uz * 0.34f, vx * 0.022f, vy * 0.022f, vz * 0.022f, r, g, b, 1f);
+                card(buffer, x + ux * 0.1f, y + uy * 0.1f, z + uz * 0.1f,
+                        (ux + vx) * 0.09f, (uy + vy) * 0.09f, (uz + vz) * 0.09f, uy * 0.012f, 0.012f, ux * 0.012f, r, g, b, 1f);
+                continue;
+            }
+            float[] shape = LEAVES[f.seed % 5];
+            float size = 0.07f + (f.seed % 13) * 0.003f;
+            for (int i = 0; i < 8; i += 2) {
+                buffer.addVertex(x, y, z).setColor(r, g, b, 1f);
+                for (int k = i; k <= i + 2; k++) {
+                    float along = shape[(k % 8) * 2] * size, across = shape[(k % 8) * 2 + 1] * size;
+                    float edge = k % 2 == 0 ? 0.88f : 1f;
+                    buffer.addVertex(x + ux * along + vx * across, y + uy * along + vy * across,
+                            z + uz * along + vz * across).setColor(r * edge, g * edge, b * edge, 1f);
+                }
+            }
+            // stem and middle vein
+            card(buffer, x - ux * size * 0.3f, y - uy * size * 0.3f + 0.002f, z - uz * size * 0.3f,
+                    ux * size, uy * size, uz * size, vx * 0.004f, vy * 0.004f, vz * 0.004f, r * 0.6f, g * 0.6f, b * 0.5f, 1f);
         }
         draw(buffer);
+    }
+
+    private static void card(BufferBuilder buffer, float x, float y, float z, float ax, float ay, float az,
+                             float bx, float by, float bz, float r, float g, float b, float alpha) {
+        buffer.addVertex(x - ax - bx, y - ay - by, z - az - bz).setColor(r, g, b, alpha);
+        buffer.addVertex(x - ax + bx, y - ay + by, z - az + bz).setColor(r, g, b, alpha);
+        buffer.addVertex(x + ax + bx, y + ay + by, z + az + bz).setColor(r, g, b, alpha);
+        buffer.addVertex(x + ax - bx, y + ay - by, z + az - bz).setColor(r, g, b, alpha);
     }
 
     private static float noise(int seed, int i, int j) {
@@ -299,7 +338,7 @@ public final class WeatherRenderer {
             if (fade <= 0.01f) continue;
             float swell = 1f + age / p.life * 0.5f;
             blob(buffer, level, camX, camY, camZ, x, y, z, p.radius * swell, p.radius * 0.42f * swell,
-                    p.seed, 6, grey, 0.2f * fade);
+                    p.seed, 5, grey, 0.3f * fade);
         }
         draw(buffer);
     }
