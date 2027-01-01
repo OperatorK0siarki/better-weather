@@ -3,6 +3,6 @@
   "package": "dev.betterweather.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": ["BambooMixin", "CactusMixin"],
-  "client": ["LevelRendererMixin", "LevelMixin", "ClientLevelMixin"],
+  "client": ["LevelRendererMixin", "LevelMixin", "ClientLevelMixin", "BlurRadiusMixin"],
   "injectors": { "defaultRequire": 0 }
 }

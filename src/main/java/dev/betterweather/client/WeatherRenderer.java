@@ -47,6 +47,7 @@ public final class WeatherRenderer {
         RenderSystem.depthMask(false);
         if (level.dimensionType().hasSkyLight()) {
             clouds(level, partialTick, camX, camY, camZ);
+            ShelfCloud.render(level, partialTick, camX, camY, camZ);
             ripples(partialTick, camX, camY, camZ);
             drops(partialTick, camX, camY, camZ);
             flyers(partialTick, camX, camY, camZ);
@@ -125,12 +126,12 @@ public final class WeatherRenderer {
         draw(buffer);
     }
 
-    private static void draw(BufferBuilder buffer) {
+    static void draw(BufferBuilder buffer) {
         MeshData mesh = buffer.build();
         if (mesh != null) BufferUploader.drawWithShader(mesh);
     }
 
-    private static BufferBuilder quads() {
+    static BufferBuilder quads() {
         RenderSystem.setShader(GameRenderer::getPositionColorShader);
         return Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
     }
@@ -278,11 +279,11 @@ public final class WeatherRenderer {
         buffer.addVertex(x + ax - bx, y + ay - by, z + az - bz).setColor(r, g, b, alpha);
     }
 
-    private static float noise(int seed, int i, int j) {
+    static float noise(int seed, int i, int j) {
         return (hash(seed + i * 31, j * 17 - seed) % 1000) / 1000f;
     }
 
-    private static float daylight(ClientLevel level, float partialTick) {
+    static float daylight(ClientLevel level, float partialTick) {
         float cos = Mth.cos(level.getSunAngle(partialTick));
         return Mth.clamp(cos * 2f + 0.5f, 0.12f, 1f);
     }
@@ -291,7 +292,10 @@ public final class WeatherRenderer {
      * A soft, uneven blob facing the camera, built from a grid so its edge has no hard line.
      * With a level given, it also thins out to nothing where it meets the ground.
      */
-    private static void blob(BufferBuilder buffer, ClientLevel ground, double camX, double camY, double camZ,
+    /** Colour of the blobs being built; 1,1,1.04 is the usual cool grey. */
+    static float tintR = 1f, tintG = 1f, tintB = 1.04f;
+
+    static void blob(BufferBuilder buffer, ClientLevel ground, double camX, double camY, double camZ,
                              float x, float y, float z, float width, float height, int seed, int grid,
                              float grey, float alpha) {
         float flat = Mth.sqrt(x * x + z * z) + 0.0001f;
@@ -315,10 +319,10 @@ public final class WeatherRenderer {
         }
         for (int i = 0; i < grid; i++) {
             for (int j = 0; j < grid; j++) {
-                buffer.addVertex(px[i][j], py[i][j], pz[i][j]).setColor(grey, grey, grey * 1.04f, pa[i][j]);
-                buffer.addVertex(px[i + 1][j], py[i + 1][j], pz[i + 1][j]).setColor(grey, grey, grey * 1.04f, pa[i + 1][j]);
-                buffer.addVertex(px[i + 1][j + 1], py[i + 1][j + 1], pz[i + 1][j + 1]).setColor(grey, grey, grey * 1.04f, pa[i + 1][j + 1]);
-                buffer.addVertex(px[i][j + 1], py[i][j + 1], pz[i][j + 1]).setColor(grey, grey, grey * 1.04f, pa[i][j + 1]);
+                buffer.addVertex(px[i][j], py[i][j], pz[i][j]).setColor(grey * tintR, grey * tintG, grey * tintB, pa[i][j]);
+                buffer.addVertex(px[i + 1][j], py[i + 1][j], pz[i + 1][j]).setColor(grey * tintR, grey * tintG, grey * tintB, pa[i + 1][j]);
+                buffer.addVertex(px[i + 1][j + 1], py[i + 1][j + 1], pz[i + 1][j + 1]).setColor(grey * tintR, grey * tintG, grey * tintB, pa[i + 1][j + 1]);
+                buffer.addVertex(px[i][j + 1], py[i][j + 1], pz[i][j + 1]).setColor(grey * tintR, grey * tintG, grey * tintB, pa[i][j + 1]);
             }
         }
     }

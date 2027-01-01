@@ -27,6 +27,7 @@ public final class ClientWind {
     public static double rainX, rainZ;
     private static float outside;
     private static Howl howl;
+    private static Roar roar;
 
     private ClientWind() {}
 
@@ -43,6 +44,10 @@ public final class ClientWind {
         }
         if (mc.isPaused()) return;
         LeafRustle.tick(level, player);
+        if (roarVolume(level) > 0 && (roar == null || roar.isStopped() || !mc.getSoundManager().isActive(roar))) {
+            roar = new Roar();
+            mc.getSoundManager().play(roar);
+        }
         boolean sky = level.dimensionType().hasSkyLight();
         long time = level.getGameTime();
         float speed = sky ? Wind.client.speedAt(time) : 0;
@@ -99,6 +104,52 @@ public final class ClientWind {
             double px = x + RANDOM.nextDouble(), py = pos.getY() + RANDOM.nextDouble(), pz = z + RANDOM.nextDouble();
             if (RANDOM.nextInt(30) == 0) Effects.flyer(px, py, pz, air, 2, 0x6B4A2B);
             else Effects.flyer(px, py, pz, air, 1, BiomeColors.getAverageFoliageColor(level, pos));
+        }
+    }
+
+    /** Grows from 80 blocks out, peaks as the front hits, then hands over to the howl. */
+    private static float roarVolume(ClientLevel level) {
+        if (level == null || Wind.client.mode() != Wind.DERECHO || !level.dimensionType().hasSkyLight()) return 0;
+        float front = (float) Wind.client.frontDistance(level.getGameTime());
+        if (front > 80) return 0;
+        if (front >= 0) return 0.08f + 0.92f * (float) Math.pow(1 - front / 80f, 1.6);
+        return Math.max(0, 1 + front / 60f);
+    }
+
+    /** How strongly sight is blurred: hard as the front hits, clearing over the next quarter minute. */
+    public static float blur() {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level == null || Wind.client.mode() != Wind.DERECHO || outside < 0.4f) return 0;
+        float since = (level.getGameTime() - Wind.client.start()) / 20f - Wind.ARRIVE;
+        if (since < -0.5f || since > 16) return 0;
+        float strength = since < 1 ? (since + 0.5f) / 1.5f : 1 - (since - 1) / 15f;
+        return 7f * strength * (0.8f + 0.2f * Mth.sin(since * 7));
+    }
+
+    private static class Roar extends AbstractTickableSoundInstance {
+        Roar() {
+            super(BetterWeather.ROAR.get(), SoundSource.WEATHER, SoundInstance.createUnseededRandom());
+            this.looping = true;
+            this.delay = 0;
+            this.relative = true;
+            this.attenuation = SoundInstance.Attenuation.NONE;
+            this.volume = 0.05f;
+        }
+
+        @Override
+        public boolean canStartSilent() {
+            return true;
+        }
+
+        @Override
+        public void tick() {
+            float wanted = roarVolume(Minecraft.getInstance().level);
+            if (wanted <= 0) {
+                stop();
+                return;
+            }
+            volume = wanted * (0.5f + 0.5f * Math.max(outside, 0.2f));
+            pitch = 0.85f + wanted * 0.25f;
         }
     }
 

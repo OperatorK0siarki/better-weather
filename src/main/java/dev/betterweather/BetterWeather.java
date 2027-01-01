@@ -75,6 +75,8 @@ public class BetterWeather {
             () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(ID, "creak")));
     public static final DeferredHolder<SoundEvent, SoundEvent> SNAP = SOUNDS.register("snap",
             () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(ID, "snap")));
+    public static final DeferredHolder<SoundEvent, SoundEvent> ROAR = SOUNDS.register("roar",
+            () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(ID, "roar")));
     public static final DeferredHolder<SoundEvent, SoundEvent> WIND = SOUNDS.register("wind",
             () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(ID, "wind")));
 

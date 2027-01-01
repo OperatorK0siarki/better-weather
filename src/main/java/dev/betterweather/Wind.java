@@ -17,6 +17,16 @@ public record Wind(int mode, float speed, float heading, long start) {
         return level.isClientSide ? client : server;
     }
 
+    /** Seconds from the derecho command until its front reaches you. */
+    public static final int ARRIVE = 45;
+    /** How fast the shelf cloud closes in, in blocks per second. */
+    public static final double FRONT_SPEED = 6;
+
+    /** Blocks the derecho front still has to travel; negative once it has passed. */
+    public double frontDistance(double time) {
+        return (ARRIVE - (time - start) / 20.0) * FRONT_SPEED;
+    }
+
     private static double ramp(double age, double from, double to, double a, double b) {
         return a + (b - a) * Math.max(0, Math.min(1, (age - from) / (to - from)));
     }
@@ -28,10 +38,10 @@ public record Wind(int mode, float speed, float heading, long start) {
         double base;
         if (mode == DERECHO) {
             // uneasy calm, then a wall of straight wind that hits within seconds
-            if (age < 20) base = ramp(age, 0, 20, 12, 28);
-            else if (age < 150) base = ramp(age, 20, 26, 28, 150);
-            else base = ramp(age, 150, 210, 150, 0);
-            if (age > 26 && age < 150) gust += 0.15 * Math.max(0, Math.sin(time * 0.021));
+            if (age < ARRIVE - 1) base = ramp(age, 30, ARRIVE - 1, 10, 22);
+            else if (age < 175) base = ramp(age, ARRIVE - 1, ARRIVE + 2, 22, 150);
+            else base = ramp(age, 175, 235, 150, 0);
+            if (age > ARRIVE + 2 && age < 175) gust += 0.15 * Math.max(0, Math.sin(time * 0.021));
         } else if (mode == HURRICANE) {
             // builds up, front eye wall, calm eye, back eye wall from the other side, dies down
             if (age < 180) base = ramp(age, 0, 60, 30, 185);

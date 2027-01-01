@@ -11,6 +11,7 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.block.BlockRenderDispatcher;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
+import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.BushBlock;
@@ -39,7 +40,7 @@ import java.util.Map;
 class WindSway {
     private static final int LIMIT = 2200;
 
-    private enum Kind { PLANT, COLUMN, LEAVES, LANTERN, TREE }
+    private enum Kind { PLANT, COLUMN, LEAVES, LANTERN, TREE, ROD }
 
     /** baseY and height describe the whole column or tree this block belongs to. */
     private record Part(Kind kind, int baseY, int height) {}
@@ -109,7 +110,7 @@ class WindSway {
                 BlockPos top = pos.immutable();
                 while (level.getBlockState(top.above()).is(state.getBlock())
                         || level.getBlockState(top.above()).is(Blocks.KELP)) top = top.above();
-                found.putIfAbsent(pos.immutable(), new Part(Kind.COLUMN, base.getY(),
+                found.putIfAbsent(pos.immutable(), new Part(state.is(Blocks.IRON_BARS) ? Kind.ROD : Kind.COLUMN, base.getY(),
                         top.getY() - base.getY() + 1));
             } else if (state.getBlock() instanceof BushBlock) {
                 boolean upper = state.getBlock() instanceof DoublePlantBlock
@@ -165,7 +166,15 @@ class WindSway {
 
             pose.pushPose();
             pose.translate(pos.getX() - camera.x, pos.getY() - camera.y, pos.getZ() - camera.z);
-            transform(pose, pos, part, flow, speed, time);
+            Vec3 lean = flow;
+            if (part.kind() == Kind.TREE) {
+                // now and then a tree twists a degree or two off the wind
+                double phase = part.baseY() + pos.getX() / 12 + pos.getZ() / 12;
+                double turn = Math.toRadians(Mth.clamp(
+                        3 * Math.sin(time * 0.011 + phase * 1.7) * Math.sin(time * 0.0043 + phase), -2, 2));
+                lean = flow.yRot((float) turn);
+            }
+            transform(pose, pos, part, lean, speed, time);
             var model = blocks.getBlockModel(state);
             random.setSeed(state.getSeed(pos));
             for (RenderType type : model.getRenderTypes(state, random, ModelData.EMPTY)) {
@@ -197,6 +206,13 @@ class WindSway {
                 double heave = part.kind() == Kind.TREE
                         ? 1 + 0.32 * Math.sin(time * 0.07 + phase) + 0.12 * wave : 1 + 0.3 * wave;
                 double top = Math.min(speed * limit, part.height() * 0.6) * heave;
+                double a = (double) low / part.height();
+                double b = (double) (low + 1) / part.height();
+                shear(pose, flow, top * a * a, top * b * b);
+            }
+            case ROD -> {
+                // iron hardly gives: a slight, steady bow with a faint tremble
+                double top = Math.min(speed * 0.045, part.height() * 0.1) * (1 + 0.07 * Math.sin(time * 0.5 + phase));
                 double a = (double) low / part.height();
                 double b = (double) (low + 1) / part.height();
                 shear(pose, flow, top * a * a, top * b * b);

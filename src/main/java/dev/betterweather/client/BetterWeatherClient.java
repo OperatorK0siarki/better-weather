@@ -101,6 +101,13 @@ public class BetterWeatherClient {
             WeatherRenderer.render(Minecraft.getInstance().gameRenderer.lightTexture(),
                     event.getPartialTick().getGameTimeDeltaPartialTick(false), camera.x, camera.y, camera.z);
         });
+        // drawn before the HUD, so only the world goes blurry
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.RenderGuiEvent.Pre event) -> {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.screen != null || ClientWind.blur() < 1) return;
+            mc.gameRenderer.processBlurEffect(event.getPartialTick().getGameTimeDeltaPartialTick(false));
+            mc.getMainRenderTarget().bindWrite(false);
+        });
         NeoForge.EVENT_BUS.addListener((ViewportEvent.ComputeFogColor event) -> Haze.color(event));
         NeoForge.EVENT_BUS.addListener((ViewportEvent.RenderFog event) -> Haze.fog(event));
     }

@@ -64,6 +64,7 @@ final class WindCommand {
         Wind.server = data.wind;
         BetterWeather.syncWind(server);
         if (mode == Wind.HURRICANE) WindTicker.weather(server, true);
+        else if (mode == Wind.DERECHO) WindTicker.weather(server, false); // dry until after the front
         else if (wasStorm && mode == Wind.STEADY) WindTicker.weather(server, false); // the storm's rain goes with it
         String what = mode == Wind.DERECHO ? "derecho" : mode == Wind.HURRICANE ? "hurricane"
                 : kmh == 0 ? "off" : kmh + " km/h";

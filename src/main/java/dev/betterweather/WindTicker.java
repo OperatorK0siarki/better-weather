@@ -44,8 +44,8 @@ public final class WindTicker {
         if (time % 100 == 0) BetterWeather.syncWind(level.getServer());
 
         if (wind.mode() == Wind.DERECHO) {
-            if (age == 18 * 20) weather(level.getServer(), true);
-            if (age >= 210 * 20) end(level.getServer(), data);
+            if (age == (Wind.ARRIVE + 15) * 20) weather(level.getServer(), true);
+            if (age >= 235 * 20) end(level.getServer(), data);
         } else if (wind.mode() == Wind.HURRICANE) {
             if (age == 196 * 20) weather(level.getServer(), false); // the eye
             if (age == 232 * 20) weather(level.getServer(), true);
@@ -283,7 +283,9 @@ public final class WindTicker {
         sweep(level, base, tree);
 
         FallenTree strained = new FallenTree(BetterWeather.FALLEN_TREE.get(), level);
-        strained.setTree(offsets, states, Wind.server.headingAt(level.getGameTime()), creaks, angles,
+        // no two trees go over in exactly the same direction
+        float heading = Wind.server.headingAt(level.getGameTime()) + random.nextFloat() * 4 - 2;
+        strained.setTree(offsets, states, heading, creaks, angles,
                 falls ? 2 + warning : -1);
         strained.setPos(base.getX() + 0.5, base.getY() + 1, base.getZ() + 0.5);
         level.addFreshEntity(strained);
