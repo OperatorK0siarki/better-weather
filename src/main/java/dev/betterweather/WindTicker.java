@@ -59,7 +59,8 @@ public final class WindTicker {
             if (data.wind.mode() != Wind.STEADY && level.isRaining() && random.nextInt(160) == 0) {
                 lightning(level, player, random);
             }
-            for (int i = 0; i < 24; i++) {
+            int samples = speed > 300 ? 350 : 24;
+            for (int i = 0; i < samples; i++) {
                 int x = player.getBlockX() + random.nextInt(65) - 32;
                 int z = player.getBlockZ() + random.nextInt(65) - 32;
                 if (level.hasChunkAt(new BlockPos(x, 0, z))) damage(level, x, z, speed, random);
@@ -108,17 +109,15 @@ public final class WindTicker {
             }
             return;
         }
-        if (speed < 65 || level.getGameTime() - lastFelled < 8) return;
+        if (speed < 65 || (speed <= 300 && level.getGameTime() - lastFelled < 8)) return;
         float chance = (speed - 60) / 100f;
-        if (random.nextFloat() >= chance * chance * 0.18f) return;
+        if (speed <= 300 && random.nextFloat() >= chance * chance * 0.18f) return;
         if (TreeShape.type(state) == null) return;
 
         // go down through the crown to the foot of the trunk
         BlockPos at = trunk(level, pos);
         if (at == null) return;
-        // gales bend trees; only the strongest winds mostly bring them down
-        if (random.nextFloat() < (speed < 110 ? 0.15f : 0.7f)) fell(level, at);
-        else bend(level, at, speed > 130 ? 3 : 2);
+        stress(level, at, speed, random);
     }
 
     private static BlockPos foot(ServerLevel level, BlockPos pos) {
@@ -179,38 +178,56 @@ public final class WindTicker {
         return false;
     }
 
-    /** Pushes the upper part of a tree downwind for good. */
-    private static void bend(ServerLevel level, BlockPos base, int lean) {
+    /** Starts a tree creaking. It leans in jerks, then snaps above its stump or stays leaning. */
+    private static void stress(ServerLevel level, BlockPos base, float speed, RandomSource random) {
         List<BlockPos> tree = TreeShape.find(level, base);
         if (tree.isEmpty() || BENT.contains(base)) return;
         TreeShape.Trunk type = TreeShape.type(level.getBlockState(base));
-        int height = 1;
         BlockPos top = base;
         for (BlockPos p : tree) {
-            height = Math.max(height, p.getY() - base.getY());
             if (type != TreeShape.Trunk.LEAVES && TreeShape.type(level.getBlockState(p)) == type && p.getY() > top.getY()) top = p;
         }
         // already leaning
         if (Math.abs(top.getX() - base.getX()) >= 2 || Math.abs(top.getZ() - base.getZ()) >= 2) return;
+        List<BlockPos> above = new ArrayList<>(tree);
+        above.remove(base);
+        if (above.isEmpty()) return;
         lastFelled = level.getGameTime();
         BENT.add(base.immutable());
-        Vec3 d = Wind.server.direction(level.getGameTime());
-        List<BlockState> states = new ArrayList<>();
-        for (BlockPos p : tree) states.add(level.getBlockState(p));
-        // 2 = tell clients, 16 = no neighbour updates, so nothing decays or pops off half way
-        for (BlockPos p : tree) level.setBlock(p, Blocks.AIR.defaultBlockState(), 18);
-        for (int i = 0; i < tree.size(); i++) {
-            BlockPos p = tree.get(i);
-            double share = (double) (p.getY() - base.getY()) / height;
-            double shift = lean * share * share;
-            BlockPos to = p.offset((int) Math.round(d.x * shift), 0, (int) Math.round(d.z * shift));
-            if (!level.getBlockState(to).canBeReplaced()) to = p;
-            BlockState state = states.get(i);
-            if (state.getBlock() instanceof LeavesBlock) state = state.setValue(LeavesBlock.PERSISTENT, true);
-            if (level.getBlockState(to).canBeReplaced()) level.setBlock(to, state, 18);
+
+        boolean violent = speed > 300;
+        float odds = violent ? 1f : speed < 90 ? 0.2f : speed < 130 ? 0.45f : speed < 200 ? 0.75f : 0.95f;
+        boolean falls = random.nextFloat() < odds;
+        int steps = violent ? 1 : 1 + random.nextInt(3);
+        int warning = violent ? 8 + random.nextInt(8) : 60 + random.nextInt(141); // 3 to 10 seconds
+        int[] creaks = new int[steps];
+        int[] angles = new int[steps];
+        int lean = 5 + random.nextInt(9);
+        for (int i = 0; i < steps; i++) {
+            creaks[i] = 2 + i * warning / steps;
+            angles[i] = Math.min(25, lean);
+            lean += 4 + random.nextInt(8);
         }
-        level.playSound(null, base, net.minecraft.sounds.SoundEvents.ZOMBIE_ATTACK_WOODEN_DOOR,
-                net.minecraft.sounds.SoundSource.BLOCKS, 0.8f, 0.5f);
+
+        int[] offsets = new int[above.size() * 3];
+        int[] states = new int[above.size()];
+        // logs first, so the splinters take the colour of the trunk
+        above.sort(java.util.Comparator.comparingInt(p -> TreeShape.type(level.getBlockState(p)) == type ? p.getY() : 10000));
+        for (int i = 0; i < above.size(); i++) {
+            BlockPos p = above.get(i);
+            offsets[i * 3] = p.getX() - base.getX();
+            offsets[i * 3 + 1] = p.getY() - base.getY() - 1;
+            offsets[i * 3 + 2] = p.getZ() - base.getZ();
+            states[i] = Block.getId(level.getBlockState(p));
+        }
+        for (BlockPos p : above) level.setBlock(p, Blocks.AIR.defaultBlockState(), 18);
+        sweep(level, base, tree);
+
+        FallenTree strained = new FallenTree(BetterWeather.FALLEN_TREE.get(), level);
+        strained.setTree(offsets, states, Wind.server.headingAt(level.getGameTime()), creaks, angles,
+                falls ? 2 + warning : -1);
+        strained.setPos(base.getX() + 0.5, base.getY() + 1, base.getZ() + 0.5);
+        level.addFreshEntity(strained);
     }
 
     /** A clump of leaves rips away from an exposed part of a crown. */
@@ -234,29 +251,6 @@ public final class WindTicker {
         }
     }
 
-    private static void fell(ServerLevel level, BlockPos base) {
-        List<BlockPos> tree = TreeShape.find(level, base);
-        if (tree.isEmpty()) return;
-        lastFelled = level.getGameTime();
-        int[] offsets = new int[tree.size() * 3];
-        int[] states = new int[tree.size()];
-        for (int i = 0; i < tree.size(); i++) {
-            BlockPos p = tree.get(i);
-            offsets[i * 3] = p.getX() - base.getX();
-            offsets[i * 3 + 1] = p.getY() - base.getY();
-            offsets[i * 3 + 2] = p.getZ() - base.getZ();
-            states[i] = Block.getId(level.getBlockState(p));
-        }
-        for (BlockPos p : new ArrayList<>(tree)) level.setBlock(p, Blocks.AIR.defaultBlockState(), 3);
-        sweep(level, base, tree);
-        FallenTree falling = new FallenTree(BetterWeather.FALLEN_TREE.get(), level);
-        falling.setTree(offsets, states, Wind.server.headingAt(level.getGameTime()));
-        falling.setPos(base.getX() + 0.5, base.getY(), base.getZ() + 0.5);
-        level.addFreshEntity(falling);
-        level.playSound(null, base, net.minecraft.sounds.SoundEvents.ZOMBIE_BREAK_WOODEN_DOOR,
-                net.minecraft.sounds.SoundSource.BLOCKS, 1.2f, 0.6f);
-    }
-
     private static void glass(ServerLevel level, ServerPlayer player, Vec3 direction, RandomSource random) {
         for (int i = 0; i < 40; i++) {
             BlockPos pos = player.blockPosition().offset(random.nextInt(49) - 24, random.nextInt(12) - 3, random.nextInt(49) - 24);
@@ -272,7 +266,7 @@ public final class WindTicker {
     private static void push(ServerLevel level, Wind wind, float speed) {
         if (speed < 35) return;
         long time = level.getGameTime();
-        Vec3 push = wind.direction(time).scale((speed - 35) * 0.0004);
+        Vec3 push = wind.direction(time).scale((Math.min(speed, 300) - 35) * 0.0004);
         List<Entity> entities = new ArrayList<>();
         for (Entity e : level.getAllEntities()) {
             if (e != null) entities.add(e);

@@ -37,10 +37,12 @@ public final class ClientWind {
         if (level == null || player == null) {
             Wind.client = Wind.CALM;
             howl = null;
+            LeafRustle.clear();
             rainX = rainZ = 0;
             return;
         }
         if (mc.isPaused()) return;
+        LeafRustle.tick(level, player);
         boolean sky = level.dimensionType().hasSkyLight();
         long time = level.getGameTime();
         float speed = sky ? Wind.client.speedAt(time) : 0;
@@ -67,7 +69,7 @@ public final class ClientWind {
 
         if (speed > 35 && !player.isSpectator() && !player.getAbilities().flying && !player.isPassenger()
                 && Wind.client.exposed(level, player.position(), time)) {
-            double strength = (speed - 35) * 0.0002 * (player.isCrouching() ? 0.25 : 1);
+            double strength = (Math.min(speed, 350) - 35) * 0.0002 * (player.isCrouching() ? 0.25 : 1);
             player.setDeltaMovement(player.getDeltaMovement().add(Wind.client.direction(time).scale(strength)));
         }
 
@@ -82,7 +84,7 @@ public final class ClientWind {
             }
         }
         // leaves, and now and then a twig, torn from the trees
-        leaves(level, eye, air, 6 + (int) (speed * speed / 40));
+        leaves(level, eye, air, Math.min(600, 6 + (int) (speed * speed / 40)));
     }
 
     private static void leaves(ClientLevel level, BlockPos eye, Vec3 air, int tries) {

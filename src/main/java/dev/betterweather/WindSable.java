@@ -23,7 +23,7 @@ final class WindSable {
         if (level.dimension() != net.minecraft.world.level.Level.OVERWORLD) return;
         long time = level.getGameTime();
         Wind wind = Wind.server;
-        double speed = wind.speedAt(time) / 3.6; // metres per second
+        double speed = Math.min(wind.speedAt(time) / 3.6, 100); // metres per second
         if (speed < 6) return;
         ServerSubLevelContainer container = SubLevelContainer.getContainer(level);
         if (container == null) return;

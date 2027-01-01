@@ -21,7 +21,7 @@ final class WindCommand {
     private WindCommand() {}
 
     static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
-        var kmh = Commands.argument("kmh", IntegerArgumentType.integer(0, 300))
+        var kmh = Commands.argument("kmh", IntegerArgumentType.integer(0, 600))
                 .executes(c -> set(c, Wind.STEADY, IntegerArgumentType.getInteger(c, "kmh"), "here"))
                 .then(Commands.argument("direction", StringArgumentType.word())
                         .suggests((c, b) -> SharedSuggestionProvider.suggest(NAMES, b))

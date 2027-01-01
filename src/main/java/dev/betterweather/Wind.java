@@ -57,7 +57,8 @@ public record Wind(int mode, float speed, float heading, long start) {
 
     /** How far the air travels in one tick, in blocks. */
     public Vec3 perTick(long time) {
-        return direction(time).scale(speedAt(time) / 3.6 / 20);
+        // drawn and flung things top out at 250 km/h, or they would jump several blocks at once
+        return direction(time).scale(Math.min(speedAt(time), 250) / 3.6 / 20);
     }
 
     /** False indoors and close behind a wall. */

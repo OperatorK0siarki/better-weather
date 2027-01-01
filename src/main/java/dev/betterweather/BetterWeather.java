@@ -63,6 +63,12 @@ public class BetterWeather {
                     .sized(0.6f, 0.6f).noSave().clientTrackingRange(6).updateInterval(3).build("leaf_clump"));
     public static final DeferredHolder<SoundEvent, SoundEvent> BRANCH = SOUNDS.register("branch_hit",
             () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(ID, "branch_hit")));
+    public static final DeferredHolder<SoundEvent, SoundEvent> RUSTLE = SOUNDS.register("rustle",
+            () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(ID, "rustle")));
+    public static final DeferredHolder<SoundEvent, SoundEvent> CREAK = SOUNDS.register("creak",
+            () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(ID, "creak")));
+    public static final DeferredHolder<SoundEvent, SoundEvent> SNAP = SOUNDS.register("snap",
+            () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(ID, "snap")));
     public static final DeferredHolder<SoundEvent, SoundEvent> WIND = SOUNDS.register("wind",
             () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(ID, "wind")));
 
