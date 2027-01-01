@@ -14,6 +14,8 @@ import net.minecraft.world.level.block.BushBlock;
 import net.minecraft.world.level.block.LanternBlock;
 import net.minecraft.world.level.block.FenceBlock;
 import net.minecraft.world.level.block.WallBlock;
+import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -69,7 +71,8 @@ public class BetterWeatherClient {
             for (Block block : BuiltInRegistries.BLOCK) {
                 String name = BuiltInRegistries.BLOCK.getKey(block).getPath();
                 boolean sways = block instanceof BushBlock || block instanceof LeavesBlock || block instanceof LanternBlock
-                        || block == Blocks.BAMBOO || block instanceof FenceBlock || block instanceof WallBlock || name.endsWith("_log") || name.endsWith("_wood");
+                        || block == Blocks.BAMBOO || block instanceof FenceBlock || block instanceof WallBlock
+                        || block == Blocks.CACTUS || block == Blocks.IRON_BARS || block instanceof StairBlock || block instanceof SlabBlock || name.endsWith("_log") || name.endsWith("_wood");
                 if (!sways) continue;
                 for (BlockState state : block.getStateDefinition().getPossibleStates()) {
                     event.getModels().computeIfPresent(BlockModelShaper.stateToModelLocation(state),

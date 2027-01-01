@@ -17,3 +17,13 @@ then download the `better-weather-neoforge` artifact and put the jar in `mods`.
 - `/wind off`
 
 Strong winds fell natural trees, break bamboo and, above 150 km/h, exposed glass. Back up your world first.
+
+## New in 1.8.0
+
+- Hand-built trees bend and fall: mixed fence, wall and log trunks with side branches, stairs or slabs on the trunk, fence-post topiaries and small leaf bushes.
+- A tree that has leaned stays leaned after the wind.
+- New creaking sounds.
+- Iron bar poles (bars not joined sideways), bamboo and cactus sway, and above 65 km/h can snap. With Sable installed the top part becomes a physics structure.
+- Walking into a banner pushes it.
+- Foliage swings much further.
+- Above 100 km/h outdoor lanterns can shatter. The broken lantern gives no light and still swings.

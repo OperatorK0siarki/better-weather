@@ -49,6 +49,12 @@ public class BetterWeather {
             () -> new Block(BlockBehaviour.Properties.of().strength(0.3f).sound(SoundType.GLASS)));
     public static final DeferredBlock<Block> BROKEN_SEA_LANTERN = BLOCKS.register("broken_sea_lantern",
             () -> new Block(BlockBehaviour.Properties.of().strength(0.3f).sound(SoundType.GLASS)));
+    public static final DeferredBlock<Block> BROKEN_LANTERN = BLOCKS.register("broken_lantern",
+            () -> new net.minecraft.world.level.block.LanternBlock(BlockBehaviour.Properties.of().strength(0.5f)
+                    .sound(SoundType.LANTERN).noOcclusion().pushReaction(PushReaction.DESTROY)));
+    public static final DeferredBlock<Block> BROKEN_SOUL_LANTERN = BLOCKS.register("broken_soul_lantern",
+            () -> new net.minecraft.world.level.block.LanternBlock(BlockBehaviour.Properties.of().strength(0.5f)
+                    .sound(SoundType.LANTERN).noOcclusion().pushReaction(PushReaction.DESTROY)));
     public static final DeferredHolder<EntityType<?>, EntityType<HailStone>> HAIL = ENTITIES.register("hail_stone",
             () -> EntityType.Builder.<HailStone>of(HailStone::new, MobCategory.MISC)
                     .sized(0.3f, 0.3f).noSave().clientTrackingRange(6).updateInterval(3).build("hail_stone"));

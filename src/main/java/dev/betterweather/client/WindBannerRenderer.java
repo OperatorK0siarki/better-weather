@@ -24,12 +24,20 @@ import net.minecraft.world.level.block.entity.BannerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.RotationSegment;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.entity.LivingEntity;
+
+import java.util.Map;
+import java.util.WeakHashMap;
 
 /** Banners drawn as cloth in ten strips, so they billow and ripple. Soaked ones hang darker and heavier. */
 public class WindBannerRenderer extends BannerRenderer {
     private static final int STRIPS = 10;
     private final ModelPart pole, bar, cloth;
     private final ModelPart[] strips = new ModelPart[STRIPS];
+
+    /** How far each banner has been knocked aside, and how fast it is swinging. */
+    private final Map<BannerBlockEntity, float[]> knocks = new WeakHashMap<>();
 
     public WindBannerRenderer(BlockEntityRendererProvider.Context context) {
         super(context);
@@ -87,12 +95,13 @@ public class WindBannerRenderer extends BannerRenderer {
         float force = Math.min(speed / 60f, 2.2f) * heavy;
         float time = (level.getGameTime() % 24000) + partialTick + (pos.getX() * 7 + pos.getZ() * 13) % 100;
         float lift = (float) Math.atan(force * through * 1.6f);
+        float knock = knock(level, banner, degrees, standing, level.getGameTime() + partialTick);
         float y = -32f, z = 0f;
         for (int i = 0; i < STRIPS; i++) {
             float down = (i + 1f) / STRIPS;
             float ripple = Mth.sin(time * (0.18f + 0.16f * force) - i * 0.85f)
                     * (0.04f + 0.3f * Math.min(force, 1.4f)) * down;
-            float bend = lift * (0.45f + 0.55f * down) + ripple;
+            float bend = lift * (0.45f + 0.55f * down) + ripple + knock * (0.3f + 0.7f * down);
             if (!standing) bend = Math.min(bend, 0.02f); // there is a wall behind
             strips[i].y = y;
             strips[i].z = z;
@@ -103,6 +112,37 @@ public class WindBannerRenderer extends BannerRenderer {
         BannerRenderer.renderPatterns(pose, tinted, light, overlay, cloth, ModelBakery.BANNER_BASE, true,
                 banner.getBaseColor(), banner.getPatterns());
         pose.popPose();
+    }
+
+    /** A damped swing, pushed by anyone standing in the cloth. */
+    private float knock(Level level, BannerBlockEntity banner, float degrees, boolean standing, float now) {
+        float[] swing = knocks.computeIfAbsent(banner, b -> new float[]{0f, 0f, now});
+        double angle = Math.toRadians(degrees);
+        Vec3 front = new Vec3(-Math.sin(angle), 0, -Math.cos(angle)); // the cloth's own z axis
+        Vec3 side = new Vec3(front.z, 0, -front.x);
+        BlockPos pos = banner.getBlockPos();
+        Vec3 middle = Vec3.atBottomCenterOf(pos);
+        if (!standing) middle = middle.add(front.scale(0.4375)); // a wall banner hangs by the wall
+        AABB reach = new AABB(pos).inflate(0.4).expandTowards(0, standing ? 1 : -1, 0);
+
+        float target = 0f, kick = 0f;
+        for (LivingEntity entity : level.getEntitiesOfClass(LivingEntity.class, reach)) {
+            Vec3 offset = entity.position().subtract(middle);
+            double across = offset.dot(side), depth = offset.dot(front);
+            if (Math.abs(across) > 0.75 || Math.abs(depth) > 0.65) continue;
+            float pressed = (float) (1 - Math.abs(depth) / 0.65);
+            // pushed away from whoever walks in; against a wall it can only be dragged outwards
+            float away = !standing || depth >= 0 ? -1f : 1f;
+            target = away * (0.35f + 0.9f * pressed);
+            double moving = Math.hypot(entity.getX() - entity.xo, entity.getZ() - entity.zo);
+            kick = away * (float) Math.min(0.5, moving * 2);
+        }
+
+        float step = Mth.clamp(now - swing[2], 0f, 2f);
+        swing[2] = now;
+        swing[1] += ((target - swing[0]) * 0.09f + kick * 0.08f - swing[1] * 0.09f) * step;
+        swing[0] = Mth.clamp(swing[0] + swing[1] * step, -1.5f, 1.5f);
+        return swing[0];
     }
 
     private static MultiBufferSource darker(MultiBufferSource source, float keep) {

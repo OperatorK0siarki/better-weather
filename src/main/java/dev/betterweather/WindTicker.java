@@ -67,6 +67,7 @@ public final class WindTicker {
             }
             if (speed > 150) glass(level, player, data.wind.direction(time), random);
             if (speed > 50) tear(level, player, speed, random);
+            if (speed > 100) lanterns(level, player, random);
         }
         push(level, data.wind, speed);
     }
@@ -99,14 +100,10 @@ public final class WindTicker {
             return;
         }
         BlockPos pos = above.below();
+        if (level.getBlockState(pos).getBlock() instanceof net.minecraft.world.level.block.SeaPickleBlock) pos = pos.below();
         BlockState state = level.getBlockState(pos);
-        if (state.is(Blocks.BAMBOO)) {
-            if (speed > 80 && random.nextFloat() < (speed - 80) / 600f) {
-                BlockPos at = pos;
-                int down = random.nextInt(5);
-                while (down-- > 0 && level.getBlockState(at.below()).is(Blocks.BAMBOO)) at = at.below();
-                level.destroyBlock(at, true);
-            }
+        if (pole(level, pos)) {
+            if (speed > 65 && random.nextFloat() < (speed - 60) / 200f) snapPole(level, pos, random);
             return;
         }
         if (speed < 65 || (speed <= 300 && level.getGameTime() - lastFelled < 8)) return;
@@ -120,13 +117,70 @@ public final class WindTicker {
         stress(level, at, speed, random);
     }
 
-    private static BlockPos foot(ServerLevel level, BlockPos pos) {
-        TreeShape.Trunk type = TreeShape.type(level.getBlockState(pos));
-        while (TreeShape.type(level.getBlockState(pos.below())) == type) pos = pos.below();
-        return pos;
+    /** Bamboo, cactus, or an upright rod of iron bars (bars joined sideways are a fence or window). */
+    private static boolean pole(ServerLevel level, BlockPos pos) {
+        BlockState state = level.getBlockState(pos);
+        if (state.is(Blocks.BAMBOO) || state.is(Blocks.CACTUS)) return true;
+        if (!state.is(Blocks.IRON_BARS)) return false;
+        for (net.minecraft.core.Direction side : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+            if (level.getBlockState(pos.relative(side)).is(Blocks.IRON_BARS)) return false;
+        }
+        return true;
     }
 
-    /** The foot of the log, post or leaf pillar that this block belongs to, or null. */
+    private static void snapPole(ServerLevel level, BlockPos top, RandomSource random) {
+        Block block = level.getBlockState(top).getBlock();
+        BlockPos base = top;
+        while (level.getBlockState(base.below()).is(block)) base = base.below();
+        int height = top.getY() - base.getY() + 1;
+        if (height < 2) return;
+        // at least the lowest block stays as a stump
+        int cut = 1 + random.nextInt(Math.max(1, height - 2));
+        List<BlockPos> upper = new ArrayList<>();
+        for (int y = cut; y < height; y++) upper.add(base.above(y));
+        BlockPos at = base.above(cut);
+        level.playSound(null, at, level.getBlockState(at).getSoundType().getBreakSound(),
+                net.minecraft.sounds.SoundSource.BLOCKS, 1.5f, 0.7f);
+        level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(
+                net.minecraft.core.particles.ParticleTypes.BLOCK, level.getBlockState(at)),
+                at.getX() + 0.5, at.getY() + 0.2, at.getZ() + 0.5, 20, 0.2, 0.2, 0.2, 0.1);
+        if (net.neoforged.fml.ModList.get().isLoaded("sable")) {
+            WindSable.assemble(level, upper);
+        } else {
+            for (int i = upper.size() - 1; i >= 0; i--) level.destroyBlock(upper.get(i), true);
+        }
+    }
+
+    private static void lanterns(ServerLevel level, ServerPlayer player, RandomSource random) {
+        for (int i = 0; i < 250; i++) {
+            BlockPos pos = player.blockPosition().offset(random.nextInt(41) - 20, random.nextInt(13) - 3, random.nextInt(41) - 20);
+            BlockState state = level.getBlockState(pos);
+            boolean soul = state.is(Blocks.SOUL_LANTERN);
+            if (!soul && !state.is(Blocks.LANTERN)) continue;
+            // out of doors, and only now and then
+            if (level.getBrightness(net.minecraft.world.level.LightLayer.SKY, pos) < 10 || random.nextInt(9) != 0) continue;
+            Block broken = soul ? BetterWeather.BROKEN_SOUL_LANTERN.get() : BetterWeather.BROKEN_LANTERN.get();
+            level.setBlock(pos, broken.withPropertiesOf(state), 3);
+            level.playSound(null, pos, net.minecraft.sounds.SoundEvents.LANTERN_BREAK, net.minecraft.sounds.SoundSource.BLOCKS, 1.4f, 1f);
+            level.playSound(null, pos, net.minecraft.sounds.SoundEvents.GLASS_BREAK, net.minecraft.sounds.SoundSource.BLOCKS, 1.2f, 1.2f);
+            double x = pos.getX() + 0.5, y = pos.getY() + 0.3, z = pos.getZ() + 0.5;
+            for (BlockState bits : new BlockState[]{state, Blocks.GLASS.defaultBlockState()}) {
+                level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(
+                        net.minecraft.core.particles.ParticleTypes.BLOCK, bits), x, y, z, 18, 0.15, 0.15, 0.15, 0.08);
+            }
+        }
+    }
+
+    private static BlockPos foot(ServerLevel level, BlockPos pos) {
+        boolean wood = TreeShape.wood(TreeShape.type(level.getBlockState(pos)));
+        while (true) {
+            TreeShape.Trunk under = TreeShape.type(level.getBlockState(pos.below()));
+            if (wood ? !TreeShape.wood(under) : under != TreeShape.Trunk.LEAVES) return pos;
+            pos = pos.below();
+        }
+    }
+
+    /** The foot of the trunk or bush that this block belongs to, or null. */
     private static BlockPos trunk(ServerLevel level, BlockPos from) {
         // nearest log or post under this part of the crown
         for (int down = 0; down < 14; down++) {
@@ -134,8 +188,7 @@ public final class WindTicker {
                 for (int dx = -r; dx <= r; dx++) {
                     for (int dz = -r; dz <= r; dz++) {
                         BlockPos at = from.offset(dx, -down, dz);
-                        TreeShape.Trunk type = TreeShape.type(level.getBlockState(at));
-                        if (type != TreeShape.Trunk.LOG && type != TreeShape.Trunk.POST) continue;
+                        if (!TreeShape.wood(TreeShape.type(level.getBlockState(at)))) continue;
                         BlockPos foot = foot(level, at);
                         if (TreeShape.isBase(level, foot) && !TreeShape.find(level, foot).isEmpty()) return foot;
                     }
@@ -146,8 +199,6 @@ public final class WindTicker {
         BlockPos foot = foot(level, from);
         return TreeShape.isBase(level, foot) && !TreeShape.find(level, foot).isEmpty() ? foot : null;
     }
-
-    private static final java.util.Set<BlockPos> BENT = new java.util.HashSet<>();
 
     /** Removes the leaves a felled tree leaves behind, without stripping its neighbours. */
     private static void sweep(ServerLevel level, BlockPos base, List<BlockPos> felled) {
@@ -181,19 +232,24 @@ public final class WindTicker {
     /** Starts a tree creaking. It leans in jerks, then snaps above its stump or stays leaning. */
     private static void stress(ServerLevel level, BlockPos base, float speed, RandomSource random) {
         List<BlockPos> tree = TreeShape.find(level, base);
-        if (tree.isEmpty() || BENT.contains(base)) return;
-        TreeShape.Trunk type = TreeShape.type(level.getBlockState(base));
-        BlockPos top = base;
+        if (tree.isEmpty()) return;
+        WeatherData data = WeatherData.get(level.getServer());
+        boolean bush = !TreeShape.wood(TreeShape.type(level.getBlockState(base)));
+        // the bottom layer of trunk (or of a bush) stays in the ground as the stump
+        List<BlockPos> stump = new ArrayList<>();
+        List<BlockPos> above = new ArrayList<>();
+        int height = 1;
         for (BlockPos p : tree) {
-            if (type != TreeShape.Trunk.LEAVES && TreeShape.type(level.getBlockState(p)) == type && p.getY() > top.getY()) top = p;
+            TreeShape.Trunk type = TreeShape.type(level.getBlockState(p));
+            if (p.getY() == base.getY() && (bush || TreeShape.wood(type))) stump.add(p);
+            else above.add(p);
+            height = Math.max(height, p.getY() - base.getY());
         }
-        // already leaning
-        if (Math.abs(top.getX() - base.getX()) >= 2 || Math.abs(top.getZ() - base.getZ()) >= 2) return;
-        List<BlockPos> above = new ArrayList<>(tree);
-        above.remove(base);
         if (above.isEmpty()) return;
+        for (BlockPos p : stump) if (data.strained.contains(p.asLong())) return;
+        for (BlockPos p : stump) data.strained.add(p.asLong());
+        data.setDirty();
         lastFelled = level.getGameTime();
-        BENT.add(base.immutable());
 
         boolean violent = speed > 300;
         float odds = violent ? 1f : speed < 90 ? 0.2f : speed < 130 ? 0.45f : speed < 200 ? 0.75f : 0.95f;
@@ -208,11 +264,14 @@ public final class WindTicker {
             angles[i] = Math.min(25, lean);
             lean += 4 + random.nextInt(8);
         }
+        // enough that the top really ends up a block over, so a leaning tree stays visibly leaning
+        int visible = (int) Math.ceil(Math.toDegrees(Math.atan(0.8 / height)));
+        angles[steps - 1] = Math.max(angles[steps - 1], Math.min(35, visible));
 
         int[] offsets = new int[above.size() * 3];
         int[] states = new int[above.size()];
         // logs first, so the splinters take the colour of the trunk
-        above.sort(java.util.Comparator.comparingInt(p -> TreeShape.type(level.getBlockState(p)) == type ? p.getY() : 10000));
+        above.sort(java.util.Comparator.comparingInt(p -> TreeShape.wood(TreeShape.type(level.getBlockState(p))) ? p.getY() : 10000));
         for (int i = 0; i < above.size(); i++) {
             BlockPos p = above.get(i);
             offsets[i * 3] = p.getX() - base.getX();

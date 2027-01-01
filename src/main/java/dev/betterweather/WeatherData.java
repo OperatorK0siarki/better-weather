@@ -11,6 +11,8 @@ public class WeatherData extends SavedData {
     public int hailSize = 3;
     public boolean raining;
     public Wind wind = Wind.CALM;
+    /** Trunk bases that have already leaned or fallen; they are left as they are. */
+    public final java.util.Set<Long> strained = new java.util.HashSet<>();
 
     public static WeatherData get(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(
@@ -24,6 +26,7 @@ public class WeatherData extends SavedData {
         data.hailSize = Math.max(1, tag.getInt("hailSize"));
         data.wind = new Wind(tag.getInt("windMode"), tag.getFloat("windSpeed"),
                 tag.getFloat("windHeading"), tag.getLong("windStart"));
+        for (long at : tag.getLongArray("strained")) data.strained.add(at);
         return data;
     }
 
@@ -36,6 +39,7 @@ public class WeatherData extends SavedData {
         tag.putFloat("windSpeed", wind.speed());
         tag.putFloat("windHeading", wind.heading());
         tag.putLong("windStart", wind.start());
+        tag.putLongArray("strained", strained.stream().mapToLong(Long::longValue).toArray());
         return tag;
     }
 

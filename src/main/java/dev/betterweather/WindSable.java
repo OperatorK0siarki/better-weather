@@ -1,6 +1,9 @@
 package dev.betterweather;
 
+import dev.ryanhcode.sable.Sable;
+import dev.ryanhcode.sable.api.SubLevelAssemblyHelper;
 import dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle;
+import dev.ryanhcode.sable.companion.math.BoundingBox3i;
 import dev.ryanhcode.sable.api.sublevel.ServerSubLevelContainer;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import dev.ryanhcode.sable.companion.math.BoundingBox3ic;
@@ -16,6 +19,19 @@ import org.joml.Vector3dc;
 final class WindSable {
     static void register() {
         SableEventPlatform.INSTANCE.onPhysicsTick(WindSable::physicsTick);
+    }
+
+    /** Turns loose blocks into a physics structure; the wind then carries it like any other. */
+    static void assemble(ServerLevel level, java.util.List<net.minecraft.core.BlockPos> blocks) {
+        net.minecraft.core.BlockPos low = blocks.get(0), high = blocks.get(blocks.size() - 1);
+        BoundingBox3i bounds = new BoundingBox3i(low.getX() - 1, low.getY() - 1, low.getZ() - 1,
+                high.getX() + 1, high.getY() + 1, high.getZ() + 1);
+        SubLevelAssemblyHelper.assembleBlocks(level, low, blocks, bounds);
+    }
+
+    /** True for a position inside a physics structure's own storage. */
+    static boolean inStructure(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos) {
+        return Sable.HELPER.getContaining(level, pos) != null;
     }
 
     private static void physicsTick(SubLevelPhysicsSystem physics, double timeStep) {
