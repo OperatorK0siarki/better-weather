@@ -46,8 +46,6 @@ public final class WeatherRenderer {
         RenderSystem.enableDepthTest();
         RenderSystem.depthMask(false);
         if (level.dimensionType().hasSkyLight()) {
-            clouds(level, partialTick, camX, camY, camZ);
-            ShelfCloud.render(level, partialTick, camX, camY, camZ);
             ripples(partialTick, camX, camY, camZ);
             drops(partialTick, camX, camY, camZ);
             flyers(partialTick, camX, camY, camZ);
@@ -345,41 +343,6 @@ public final class WeatherRenderer {
             blob(buffer, level, camX, camY, camZ, x, y, z, // driven spray is drawn out into long, low sheets
                     p.radius * swell * (1f + storm * 1.3f), p.radius * swell * (0.42f - storm * 0.08f),
                     p.seed, 5, grey, (0.24f + storm * 0.14f) * fade);
-        }
-        draw(buffer);
-    }
-
-    /** Puffy clouds drifting high up. Only scenery for now. */
-    private static void clouds(ClientLevel level, float partialTick, double camX, double camY, double camZ) {
-        int cell = 110;
-        double drift = (level.getGameTime() % 1000000L + partialTick) * 0.03;
-        int cx = Math.floorDiv(Mth.floor(camX - drift), cell), cz = Math.floorDiv(Mth.floor(camZ), cell);
-        float grey = (0.12f + 0.8f * daylight(level, partialTick))
-                * (1f - ClientWeather.rainStrength() * (0.75f * ClientWeather.heavy + 0.3f));
-        BufferBuilder buffer = quads();
-        int range = 3;
-        for (int gz = cz - range; gz <= cz + range; gz++) {
-            for (int gx = cx - range; gx <= cx + range; gx++) {
-                int h = hash(gx * 7 + 3, gz * 13 + 5);
-                if (h % 100 >= 45) continue;
-                double centreX = gx * cell + h % 60 + drift;
-                double centreZ = gz * cell + h / 60 % 60;
-                double base = 185 + h % 25;
-                double away = Math.sqrt((centreX - camX) * (centreX - camX) + (centreZ - camZ) * (centreZ - camZ));
-                float fade = Mth.clamp((float) (range * cell - away) / cell, 0f, 1f);
-                if (fade <= 0f) continue;
-                float spread = 22f + h % 26;
-                for (int i = 0; i < 22; i++) {
-                    float u = noise(h, i, 1) * 2f - 1f, w = noise(h, i, 2) * 2f - 1f;
-                    float up = noise(h, i, 3) * Math.max(0f, 1f - (u * u + w * w) * 0.6f);
-                    float size = 9f + noise(h, i, 4) * 11f;
-                    float x = (float) (centreX + u * spread - camX);
-                    float y = (float) (base + up * 18f - camY);
-                    float z = (float) (centreZ + w * spread * 0.7f - camZ);
-                    blob(buffer, null, camX, camY, camZ, x, y, z, size, size * 0.6f, h + i, 4,
-                            grey * (0.82f + up * 0.25f), 0.55f * fade);
-                }
-            }
         }
         draw(buffer);
     }

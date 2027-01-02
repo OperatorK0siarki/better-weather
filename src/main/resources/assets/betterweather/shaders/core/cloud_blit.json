@@ -1,0 +1,18 @@
+{
+ "vertex": "betterweather:cloud_blit",
+ "fragment": "betterweather:cloud_blit",
+ "attributes": [
+  "Position"
+ ],
+ "samplers": [
+  {
+   "name": "Sampler0"
+  }
+ ],
+ "uniforms": [],
+ "blend": {
+  "func": "add",
+  "srcrgb": "one",
+  "dstrgb": "1-srcalpha"
+ }
+}

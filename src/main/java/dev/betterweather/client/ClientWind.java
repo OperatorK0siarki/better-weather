@@ -79,6 +79,22 @@ public final class ClientWind {
         }
 
         Vec3 camera = mc.gameRenderer.getMainCamera().getPosition();
+        // a derecho fills the air with grit, leaves and broken twigs
+        if (Wind.client.mode() == Wind.DERECHO && Wind.client.frontDistance(time) < 70 && outside > 0.4f) {
+            int amount = Haze.dust() > 0.3f ? 45 : 14;
+            Vec3 drift = Wind.client.direction(time).scale(Math.max(air.lengthSqr() > 0.2 ? air.length() : 0.5, 0.5));
+            for (int i = 0; i < amount; i++) {
+                double x = camera.x + RANDOM.nextInt(37) - 18 - drift.x * 10;
+                double z = camera.z + RANDOM.nextInt(37) - 18 - drift.z * 10;
+                double y = camera.y + RANDOM.nextInt(12) - 3;
+                if (y < level.getHeight(Heightmap.Types.MOTION_BLOCKING, Mth.floor(x), Mth.floor(z))) continue;
+                int pick = RANDOM.nextInt(12);
+                if (pick == 0) Effects.flyer(x, y, z, drift, 1, 0x5F7A34);
+                else if (pick == 1) Effects.flyer(x, y, z, drift, 2, 0x6B4A2B);
+                else Effects.flyer(x, y, z, drift, 0, pick < 7 ? 0x9C865F : 0xB9B2A2);
+            }
+        }
+
         // streaks of dust showing which way the air goes
         for (int i = 0; i < (int) (speed / 25) && outside > 0.4f; i++) {
             double x = camera.x + RANDOM.nextInt(41) - 20 - air.x * 12;

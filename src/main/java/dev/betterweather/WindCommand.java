@@ -59,7 +59,14 @@ final class WindCommand {
         MinecraftServer server = c.getSource().getServer();
         WeatherData data = WeatherData.get(server);
         boolean wasStorm = data.wind.mode() != Wind.STEADY;
-        data.wind = new Wind(mode, kmh, heading(c, direction), server.overworld().getGameTime());
+        long now = server.overworld().getGameTime();
+        Wind old = data.wind;
+        float from = (float) old.steadyAt(now);
+        float fromHeading = old.headingAt(now) - (float) Math.sin(now * 0.009) * 6;
+        // switching off lets the wind die down where it was blowing
+        boolean off = mode == Wind.STEADY && kmh == 0;
+        float to = off ? fromHeading : heading(c, direction);
+        data.wind = new Wind(mode, kmh, to, now, from, fromHeading);
         data.setDirty();
         Wind.server = data.wind;
         BetterWeather.syncWind(server);

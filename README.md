@@ -35,3 +35,15 @@ Strong winds fell natural trees, break bamboo and, above 150 km/h, exposed glass
 - When it hits, sight blurs and clears over about 15 seconds (turn "Menu Background Blur" above 0 in Accessibility or Video settings if you see no blur).
 - Leaning and falling trees vary by up to 2 degrees from the wind direction.
 - Iron bar poles bend much less than bamboo and trees.
+
+## New in 1.10.0
+
+- Ray-marched volumetric clouds replace the vanilla ones: drifting cumulus that turns overcast in rain.
+- The derecho shelf cloud is made of the same volumetric cloud, spans the horizon, and its rain reaches the ground.
+- A rolling dust wall, more dust and fog in the air, and flying grit, leaves and twigs.
+- Shader packs (Iris) may hide or clash with these clouds.
+
+## New in 1.11.0
+
+- Changing the wind eases from the old speed and direction to the new one (60 to 10 km/h takes about 8 seconds).
+- Vines, glow berry vines, weeping and twisting vines, hanging roots and kelp swing like ropes, even without wind, and are pushed aside when you walk through them.

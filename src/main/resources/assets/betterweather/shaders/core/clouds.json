@@ -1,0 +1,164 @@
+{
+ "vertex": "betterweather:clouds",
+ "fragment": "betterweather:clouds",
+ "attributes": [
+  "Position"
+ ],
+ "samplers": [
+  {
+   "name": "Sampler0"
+  },
+  {
+   "name": "Sampler1"
+  }
+ ],
+ "uniforms": [
+  {
+   "name": "InvViewProj",
+   "type": "matrix4x4",
+   "count": 16,
+   "values": [
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "name": "CamPos",
+   "type": "float",
+   "count": 3,
+   "values": [
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "SunDir",
+   "type": "float",
+   "count": 3,
+   "values": [
+    0,
+    1,
+    0
+   ]
+  },
+  {
+   "name": "SkyColor",
+   "type": "float",
+   "count": 3,
+   "values": [
+    0.5,
+    0.65,
+    0.9
+   ]
+  },
+  {
+   "name": "Time",
+   "type": "float",
+   "count": 1,
+   "values": [
+    0
+   ]
+  },
+  {
+   "name": "Daylight",
+   "type": "float",
+   "count": 1,
+   "values": [
+    0
+   ]
+  },
+  {
+   "name": "Overcast",
+   "type": "float",
+   "count": 1,
+   "values": [
+    0
+   ]
+  },
+  {
+   "name": "Storm",
+   "type": "float",
+   "count": 1,
+   "values": [
+    0
+   ]
+  },
+  {
+   "name": "Front",
+   "type": "float",
+   "count": 1,
+   "values": [
+    0
+   ]
+  },
+  {
+   "name": "Upwind",
+   "type": "float",
+   "count": 2,
+   "values": [
+    0,
+    1
+   ]
+  },
+  {
+   "name": "Ground",
+   "type": "float",
+   "count": 1,
+   "values": [
+    0
+   ]
+  },
+  {
+   "name": "Dust",
+   "type": "float",
+   "count": 1,
+   "values": [
+    0
+   ]
+  },
+  {
+   "name": "AirDust",
+   "type": "float",
+   "count": 1,
+   "values": [
+    0
+   ]
+  },
+  {
+   "name": "Flash",
+   "type": "float",
+   "count": 1,
+   "values": [
+    0
+   ]
+  },
+  {
+   "name": "AirBrown",
+   "type": "float",
+   "count": 1,
+   "values": [
+    0
+   ]
+  }
+ ],
+ "blend": {
+  "func": "add",
+  "srcrgb": "one",
+  "dstrgb": "1-srcalpha"
+ }
+}

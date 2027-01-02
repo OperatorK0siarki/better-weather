@@ -78,7 +78,7 @@ public final class Haze {
             float end = Mth.lerp(wet, far, Math.min(far, reach));
             if (dust > 0.01f) {
                 event.setNearPlaneDistance(Mth.lerp(dust, event.getNearPlaneDistance(), 1f));
-                end = Mth.lerp(dust, end, Math.min(end, 30f));
+                end = Mth.lerp(dust, end, Math.min(end, 24f));
             }
             event.setFarPlaneDistance(end);
         }

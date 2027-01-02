@@ -25,7 +25,7 @@ class SwayModel extends BakedModelWrapper<BakedModel> {
     @Override
     public ModelData getModelData(BlockAndTintGetter level, BlockPos pos, BlockState state, ModelData data) {
         ModelData original = super.getModelData(level, pos, state, data);
-        return WindSway.isMoving(pos) ? original.derive().with(HIDDEN, true).build() : original;
+        return WindSway.isMoving(pos) || VineSway.isMoving(pos) ? original.derive().with(HIDDEN, true).build() : original;
     }
 
     @Override

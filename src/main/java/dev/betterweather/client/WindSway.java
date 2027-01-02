@@ -88,8 +88,7 @@ class WindSway {
             if (found.size() >= LIMIT) return;
             BlockState state = level.getBlockState(pos);
             if (state.isAir()) continue;
-            boolean column = state.is(Blocks.BAMBOO) || state.is(Blocks.KELP) || state.is(Blocks.KELP_PLANT)
-                    || state.is(Blocks.CACTUS) || (state.is(Blocks.IRON_BARS) && rod(level, pos));
+            boolean column = state.is(Blocks.BAMBOO) || state.is(Blocks.CACTUS) || (state.is(Blocks.IRON_BARS) && rod(level, pos));
 
             List<BlockPos> tree = TreeShape.isBase(level, pos) ? TreeShape.find(level, pos) : List.<BlockPos>of();
             if (!tree.isEmpty()) {

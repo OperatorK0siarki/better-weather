@@ -7,9 +7,9 @@ import net.minecraft.world.phys.Vec3;
  * The wind, worked out from the game time so server and client agree without constant messages.
  * heading is the compass direction it blows towards: 0 = north, 90 = east.
  */
-public record Wind(int mode, float speed, float heading, long start) {
+public record Wind(int mode, float speed, float heading, long start, float from, float fromHeading) {
     public static final int STEADY = 0, DERECHO = 1, HURRICANE = 2;
-    public static final Wind CALM = new Wind(STEADY, 0, 0, 0);
+    public static final Wind CALM = new Wind(STEADY, 0, 0, 0, 0, 0);
     public static volatile Wind server = CALM;
     public static volatile Wind client = CALM;
 
@@ -31,17 +31,31 @@ public record Wind(int mode, float speed, float heading, long start) {
         return a + (b - a) * Math.max(0, Math.min(1, (age - from) / (to - from)));
     }
 
+    /** 0 at the moment of the command, 1 once the old wind has fully turned into the new one. */
+    private double change(double age) {
+        // a bigger jump takes longer; 60 to 10 km/h is about 8 seconds
+        double seconds = mode == STEADY ? Math.max(4, Math.min(20, 4 + Math.abs(speed - from) / 12)) : 8;
+        double t = Math.max(0, Math.min(1, age / seconds));
+        return t * t * (3 - 2 * t);
+    }
+
     /** km/h at this moment, gusts included. */
     public float speedAt(long time) {
-        double age = (time - start) / 20.0;
         double gust = 1 + 0.12 * Math.sin(time * 0.047) + 0.08 * Math.sin(time * 0.131 + 2);
+        double age = (time - start) / 20.0;
+        if (mode == DERECHO && age > ARRIVE + 2 && age < 175) gust += 0.15 * Math.max(0, Math.sin(time * 0.021));
+        return (float) Math.max(0, steadyAt(time) * gust);
+    }
+
+    /** The speed without gusts. */
+    public double steadyAt(long time) {
+        double age = (time - start) / 20.0;
         double base;
         if (mode == DERECHO) {
             // uneasy calm, then a wall of straight wind that hits within seconds
             if (age < ARRIVE - 1) base = ramp(age, 30, ARRIVE - 1, 10, 22);
             else if (age < 175) base = ramp(age, ARRIVE - 1, ARRIVE + 2, 22, 150);
             else base = ramp(age, 175, 235, 150, 0);
-            if (age > ARRIVE + 2 && age < 175) gust += 0.15 * Math.max(0, Math.sin(time * 0.021));
         } else if (mode == HURRICANE) {
             // builds up, front eye wall, calm eye, back eye wall from the other side, dies down
             if (age < 180) base = ramp(age, 0, 60, 30, 185);
@@ -49,15 +63,22 @@ public record Wind(int mode, float speed, float heading, long start) {
             else if (age < 360) base = ramp(age, 230, 245, 6, 185);
             else base = ramp(age, 360, 420, 185, 0);
         } else {
-            base = speed * Math.max(0, Math.min(1, age / 5));
+            base = speed;
         }
-        return (float) Math.max(0, base * gust);
+        return from + (base - from) * change(age);
     }
 
     public float headingAt(long time) {
-        if (mode != HURRICANE) return heading + (float) Math.sin(time * 0.009) * 6;
         double age = (time - start) / 20.0;
-        return (float) (heading + Math.min(age, 215) * 0.15 + (age > 215 ? 180 : 0) + Math.sin(time * 0.013) * 12);
+        double to = heading;
+        if (mode == HURRICANE) to += Math.min(age, 215) * 0.15 + (age > 215 ? 180 : 0);
+        // swing round the short way from the old direction; from a calm there is nothing to swing from
+        if (from > 1) {
+            double turn = ((to - fromHeading) % 360 + 540) % 360 - 180;
+            to = fromHeading + turn * change(age);
+        }
+        double wobble = mode == HURRICANE ? Math.sin(time * 0.013) * 12 : Math.sin(time * 0.009) * 6;
+        return (float) (to + wobble);
     }
 
     public Vec3 direction(long time) {

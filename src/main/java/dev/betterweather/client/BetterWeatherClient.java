@@ -58,6 +58,8 @@ public class BetterWeatherClient {
                     event.registerBlockEntityRenderer(BlockEntityType.BANNER, WindBannerRenderer::new);
                 });
 
+        modBus.addListener(net.neoforged.neoforge.client.event.RegisterShadersEvent.class, VolumetricClouds::register);
+
         modBus.addListener((RegisterColorHandlersEvent.Block event) -> {
             event.register((state, level, pos, tint) ->
                             level != null && pos != null ? BiomeColors.getAverageWaterColor(level, pos) : 0x3F76E4,
@@ -70,7 +72,7 @@ public class BetterWeatherClient {
         modBus.addListener((ModelEvent.ModifyBakingResult event) -> {
             for (Block block : BuiltInRegistries.BLOCK) {
                 String name = BuiltInRegistries.BLOCK.getKey(block).getPath();
-                boolean sways = block instanceof BushBlock || block instanceof LeavesBlock || block instanceof LanternBlock
+                boolean sways = VineSway.handles(block) || block instanceof BushBlock || block instanceof LeavesBlock || block instanceof LanternBlock
                         || block == Blocks.BAMBOO || block instanceof FenceBlock || block instanceof WallBlock
                         || block == Blocks.CACTUS || block == Blocks.IRON_BARS || block instanceof StairBlock || block instanceof SlabBlock || name.endsWith("_log") || name.endsWith("_wood");
                 if (!sways) continue;
@@ -94,10 +96,14 @@ public class BetterWeatherClient {
         });
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) -> WindSway.tick(event));
         NeoForge.EVENT_BUS.addListener((RenderLevelStageEvent event) -> WindSway.render(event));
+        NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post event) -> VineSway.tick(event));
+        NeoForge.EVENT_BUS.addListener((RenderLevelStageEvent event) -> VineSway.render(event));
         // drawn from a NeoForge event, so other weather mods that replace vanilla rain cannot switch it off
         NeoForge.EVENT_BUS.addListener((RenderLevelStageEvent event) -> {
             if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_WEATHER) return;
             Vec3 camera = event.getCamera().getPosition();
+            VolumetricClouds.render(event.getModelViewMatrix(), event.getProjectionMatrix(), camera,
+                    event.getPartialTick().getGameTimeDeltaPartialTick(false));
             WeatherRenderer.render(Minecraft.getInstance().gameRenderer.lightTexture(),
                     event.getPartialTick().getGameTimeDeltaPartialTick(false), camera.x, camera.y, camera.z);
         });

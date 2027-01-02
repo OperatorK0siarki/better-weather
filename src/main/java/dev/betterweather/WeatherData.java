@@ -25,7 +25,8 @@ public class WeatherData extends SavedData {
         data.wetness = tag.getFloat("wetness");
         data.hailSize = Math.max(1, tag.getInt("hailSize"));
         data.wind = new Wind(tag.getInt("windMode"), tag.getFloat("windSpeed"),
-                tag.getFloat("windHeading"), tag.getLong("windStart"));
+                tag.getFloat("windHeading"), tag.getLong("windStart"),
+                tag.getFloat("windFrom"), tag.getFloat("windFromHeading"));
         for (long at : tag.getLongArray("strained")) data.strained.add(at);
         return data;
     }
@@ -39,6 +40,8 @@ public class WeatherData extends SavedData {
         tag.putFloat("windSpeed", wind.speed());
         tag.putFloat("windHeading", wind.heading());
         tag.putLong("windStart", wind.start());
+        tag.putFloat("windFrom", wind.from());
+        tag.putFloat("windFromHeading", wind.fromHeading());
         tag.putLongArray("strained", strained.stream().mapToLong(Long::longValue).toArray());
         return tag;
     }

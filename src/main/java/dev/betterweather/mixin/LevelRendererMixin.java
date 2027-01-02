@@ -23,4 +23,10 @@ public class LevelRendererMixin {
     private void betterweather$sound(Camera camera, CallbackInfo ci) {
         if (ClientWeather.kind != Kind.NORMAL || ClientWeather.rainStrength() > 0) ci.cancel();
     }
+
+    /** This mod's volumetric clouds take the place of the flat vanilla ones. */
+    @Inject(method = "renderClouds", at = @At("HEAD"), cancellable = true)
+    private void betterweather$noFlatClouds(CallbackInfo ci) {
+        if (dev.betterweather.client.VolumetricClouds.ready()) ci.cancel();
+    }
 }
